@@ -3,6 +3,7 @@
 #include "ode/concept_api.hpp"
 #include <vector>
 #include <functional>
+#include <string>
 
 namespace ode {
 
