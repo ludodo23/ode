@@ -249,3 +249,14 @@ TEST_CASE("RK45 - max_steps leads to proper termination", "[rk45][safety]")
     CHECK_FALSE(sol.success);
     CHECK(sol.n_steps <= 6);
 }
+
+TEST_CASE("Tiny representable integration interval is not silently skipped", "[adaptive][regression]") {
+    auto prob = make_problem(ExponentialDecay{}, 0.0, 1.0);
+    Options opts;
+    opts.t_end = 1e-14;
+    opts.dt = 1e-14;
+    auto sol = solve_ivp(prob, RK4{}, opts);
+    REQUIRE(sol.success);
+    REQUIRE(sol.n_steps == 1);
+    REQUIRE(sol.t.back() == opts.t_end);
+}
