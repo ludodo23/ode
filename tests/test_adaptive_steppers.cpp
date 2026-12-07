@@ -249,3 +249,16 @@ TEST_CASE("RK45 - max_steps leads to proper termination", "[rk45][safety]")
     CHECK_FALSE(sol.success);
     CHECK(sol.n_steps <= 6);
 }
+
+TEST_CASE("Invalid sampling epochs are rejected", "[dense][regression]") {
+    auto prob = make_problem(ExponentialDecay{}, 0.0, 1.0);
+    Options opts;
+    for (auto epochs : {std::vector<double>{-0.1}, std::vector<double>{1.1}, std::vector<double>{0.8, 0.2}}) {
+        opts.t_eval = epochs;
+        CHECK_THROWS(solve_ivp(prob, RK23Dense{}, opts));
+    }
+    opts.t_eval = {0., 0.5, 0.5, 1.};
+    auto sol = solve_ivp(prob, RK23Dense{}, opts);
+    REQUIRE(sol.success);
+    CHECK(sol.t == opts.t_eval);
+}
