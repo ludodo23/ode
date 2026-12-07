@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+#include <stdexcept>
 
 #include "ode/integrate.hpp"
 #include "ode/steppers.hpp"
@@ -239,6 +241,17 @@ auto make_aug_problem(const Problem& prob)
 template<typename Problem, typename Method>
 auto solve_ivp(const Problem& prob, Method, Options opts = {})
 {
+    if (!std::isfinite(prob.t0) || !std::isfinite(opts.t_end))
+        throw std::invalid_argument("Integration epochs must be finite");
+    if (!std::isfinite(opts.dt) || opts.dt <= 0.0 ||
+        !std::isfinite(opts.dt_min) || opts.dt_min <= 0.0 ||
+        !std::isfinite(opts.dt_max) || opts.dt_max < opts.dt_min)
+        throw std::invalid_argument("Invalid integration step bounds");
+    if (!std::isfinite(opts.rtol) || !std::isfinite(opts.atol) ||
+        opts.rtol < 0.0 || opts.atol < 0.0 ||
+        (opts.rtol == 0.0 && opts.atol == 0.0))
+        throw std::invalid_argument("Invalid integration tolerances");
+
     // if constexpr (is_separable_v<Problem> && is_symplectic_v<Method>) {
     //     // ── Symplectique : passe directement, le stepper exploite (x, v) ────
     //     using S   = typename Problem::state_type;
