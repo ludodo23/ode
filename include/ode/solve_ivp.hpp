@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+#include <stdexcept>
 
 #include "ode/integrate.hpp"
 #include "ode/steppers.hpp"
@@ -239,6 +241,14 @@ auto make_aug_problem(const Problem& prob)
 template<typename Problem, typename Method>
 auto solve_ivp(const Problem& prob, Method, Options opts = {})
 {
+    double previous = prob.t0;
+    for (double epoch : opts.t_eval) {
+        if (!std::isfinite(epoch) || epoch < prob.t0 ||
+            epoch > opts.t_end || epoch < previous)
+            throw std::invalid_argument("Invalid sampling epochs");
+        previous = epoch;
+    }
+
     // if constexpr (is_separable_v<Problem> && is_symplectic_v<Method>) {
     //     // ── Symplectique : passe directement, le stepper exploite (x, v) ────
     //     using S   = typename Problem::state_type;
