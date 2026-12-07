@@ -249,3 +249,16 @@ TEST_CASE("RK45 - max_steps leads to proper termination", "[rk45][safety]")
     CHECK_FALSE(sol.success);
     CHECK(sol.n_steps <= 6);
 }
+
+TEST_CASE("Invalid integration options are rejected", "[options][regression]") {
+    auto prob = make_problem(ExponentialDecay{}, 0.0, 1.0);
+    Options opts;
+    opts.dt = 0.;
+    CHECK_THROWS(solve_ivp(prob, RK23{}, opts));
+    opts = Options{};
+    opts.dt_min = 2.;
+    CHECK_THROWS(solve_ivp(prob, RK23{}, opts));
+    opts = Options{};
+    opts.rtol = opts.atol = 0.;
+    CHECK_THROWS(solve_ivp(prob, RK23{}, opts));
+}
