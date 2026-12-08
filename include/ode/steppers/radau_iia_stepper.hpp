@@ -4,12 +4,15 @@
 #include "ode/step_result.hpp"
 #include <Eigen/Dense>
 #include <array>
+#include <algorithm>
+#include <utility>
+#include <type_traits>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
 namespace ode {
-// Three-stage Radau IIA, order five. Dense Newton solve with numerical Jacobian.
+// Three-stage Radau IIA, order five. Simplified Newton with reusable dense factorization.
 template<class Problem>
 struct RadauIIAStepper {
     using State = typename Problem::state_type;
@@ -51,10 +54,8 @@ struct RadauIIAStepper {
         }
     };
     struct Dense {
-        Segment left,right;
-        State operator()(double t) const {
-            return t<=right.t ? left(t):right(t);
-        }
+        Segment segment;
+        State operator()(double t) const { return segment(t); }
     };
     struct Error {
         Vec delta,scale;
@@ -70,61 +71,105 @@ struct RadauIIAStepper {
             return e;
         }
     };
-    bool collocate(const Problem& p,double t,const State& y,double h,Segment& seg,State& end) const {
-        const Vec base=pack(y);
+    // Workspace belongs to the stepper, never to the problem or a global cache.
+    Eigen::MatrixXd matrix,jac,error_matrix;
+    Eigen::FullPivLU<Eigen::MatrixXd> lu,error_lu;
+    Vec z,residual;
+
+    auto step(const Problem& p,double t,const State& y,double h) {
+        Segment seg{t,h,y,{y,y,y}};
+        Vec base=pack(y);
         const Eigen::Index n=base.size();
-        if(n==0 || !base.allFinite()) return false;
-        Vec k(3*n);
+        auto failure=[&]() {
+            return AdaptiveStepResult<State,Dense,Error>{
+                y,{Vec::Zero(n),base.cwiseAbs(),false},{seg}};
+        };
+        if(n==0 || !base.allFinite() || !std::isfinite(h) || h<=0) return failure();
         auto rhs=[&](double time,const Vec& v)->Vec {
             Vec f=pack(p.f(time,unpack(v,y)));
             if(f.size()!=n) throw std::invalid_argument("Radau IIA RHS dimension mismatch");
             return f;
         };
-        Vec initial=rhs(t,base);
-        for(int i=0;i<3;++i) k.segment(i*n,n)=initial;
-        for(int iter=0;iter<12;++iter) {
-            Vec residual(3*n);
-            Eigen::MatrixXd matrix=Eigen::MatrixXd::Identity(3*n,3*n);
-            for(int i=0;i<3;++i) {
-                Vec stage=base;
-                for(int j=0;j<3;++j) stage+=h*a[i][j]*k.segment(j*n,n);
-                Vec f=rhs(t+c[i]*h,stage);
-                if(!f.allFinite()) return false;
-                residual.segment(i*n,n)=k.segment(i*n,n)-f;
-                Eigen::MatrixXd jac(n,n);
-                for(Eigen::Index l=0;l<n;++l) {
-                    Vec perturbed=stage;
-                    double eps=std::sqrt(std::numeric_limits<double>::epsilon())*std::max(1.,std::abs(stage[l]));
-                    perturbed[l]+=eps;
-                    jac.col(l)=(rhs(t+c[i]*h,perturbed)-f)/(perturbed[l]-stage[l]);
-                }
-                for(int j=0;j<3;++j) matrix.block(i*n,j*n,n,n)-=h*a[i][j]*jac;
+        Vec f0=rhs(t,base);
+        if(!f0.allFinite()) return failure();
+        jac.resize(n,n);
+        if constexpr (requires { p.jacobian(t,y); }) {
+            auto j=p.jacobian(t,y);
+            if constexpr (std::is_convertible_v<decltype(j),double>) {
+                if(n!=1) throw std::invalid_argument("Scalar Jacobian requires scalar state");
+                jac(0,0)=j;
+            } else {
+                if(j.rows()!=n || j.cols()!=n)
+                    throw std::invalid_argument("Radau IIA Jacobian dimension mismatch");
+                jac=j;
             }
-            if(!matrix.allFinite() || !residual.allFinite()) return false;
-            Eigen::FullPivLU<Eigen::MatrixXd> lu(matrix);
-            if(!lu.isInvertible()) return false;
-            Vec correction=lu.solve(residual);
-            if(!correction.allFinite()) return false;
-            k-=correction;
-            if(correction.lpNorm<Eigen::Infinity>()<=1e-11*(1+k.lpNorm<Eigen::Infinity>())) {
-                for(int i=0;i<3;++i) seg.k[i]=unpack(k.segment(i*n,n),y);
-                end=seg(t+h);
-                return pack(end).allFinite();
+        } else {
+            for(Eigen::Index l=0;l<n;++l) {
+                Vec perturbed=base;
+                double eps=std::sqrt(std::numeric_limits<double>::epsilon())*
+                    std::max(1.,std::abs(base[l]));
+                perturbed[l]+=eps;
+                jac.col(l)=(rhs(t,perturbed)-f0)/(perturbed[l]-base[l]);
             }
         }
-        return false;
-    }
-    auto step(const Problem& p,double t,const State& y,double h) const {
-        Segment full{t,h,y,{y,y,y}},left{t,h/2,y,{y,y,y}},right{t+h/2,h/2,y,{y,y,y}};
-        State coarse=y,mid=y,fine=y;
-        bool ok=collocate(p,t,y,h,full,coarse) && collocate(p,t,y,h/2,left,mid);
-        right.y=mid;
-        ok=ok && collocate(p,t+h/2,mid,h/2,right,fine);
-        Vec v=pack(fine),u=pack(y);
-        Error error{(v-pack(coarse))/31.,u.cwiseAbs().cwiseMax(v.cwiseAbs()),ok};
-        return AdaptiveStepResult<State,Dense,Error>{fine,error,{left,right}};
+        if(!jac.allFinite()) return failure();
+        matrix.setIdentity(3*n,3*n);
+        for(int i=0;i<3;++i)
+            for(int j=0;j<3;++j)
+                matrix.block(i*n,j*n,n,n)-=h*a[i][j]*jac;
+        lu.compute(matrix);
+        if(!lu.isInvertible()) return failure();
+        z.setZero(3*n);
+        residual.resize(3*n);
+        bool converged=false;
+        for(int iter=0;iter<16;++iter) {
+            for(int i=0;i<3;++i) {
+                Vec sum=Vec::Zero(n);
+                for(int j=0;j<3;++j)
+                    sum+=a[i][j]*rhs(t+c[j]*h,base+z.segment(j*n,n));
+                residual.segment(i*n,n)=z.segment(i*n,n)-h*sum;
+            }
+            if(!residual.allFinite()) return failure();
+            Vec correction=lu.solve(residual);
+            if(!correction.allFinite()) return failure();
+            z-=correction;
+            if(correction.lpNorm<Eigen::Infinity>()<=1e-12*(1+z.lpNorm<Eigen::Infinity>())) {
+                converged=true;
+                break;
+            }
+        }
+        if(!converged) return failure();
+        for(int i=0;i<3;++i)
+            seg.k[i]=unpack(rhs(t+c[i]*h,base+z.segment(i*n,n)),y);
+        Vec end=base+z.tail(n);
+        // Third-order embedded Radau estimator, filtered by the real
+        // eigenvalue of A^{-1}; the error scales as h^4.
+        constexpr double mu=3.637834252744496;
+        Vec defect=f0+(((-13-7*s)/3)*z.segment(0,n)
+                     +((-13+7*s)/3)*z.segment(n,n)
+                     -z.segment(2*n,n)/3)/h;
+        error_matrix=-jac;
+        error_matrix.diagonal().array()+=mu/h;
+        error_lu.compute(error_matrix);
+        if(!error_lu.isInvertible()) return failure();
+        Vec delta=error_lu.solve(defect);
+        if(!delta.allFinite() || !end.allFinite()) return failure();
+        return AdaptiveStepResult<State,Dense,Error>{
+            unpack(end,y),{delta,base.cwiseAbs().cwiseMax(end.cwiseAbs()),true},{seg}};
     }
 };
+
+// Optional analytic Jacobian for first-order problems. The callback returns
+// a scalar derivative or an Eigen matrix of df/dy, with rows = RHS components.
+template<class Problem,class Jacobian>
+struct RadauJacobianProblem : Problem {
+    Jacobian jacobian;
+};
+
+template<class Problem,class Jacobian>
+auto with_radau_jacobian(Problem problem,Jacobian jacobian) {
+    return RadauJacobianProblem<Problem,Jacobian>{std::move(problem),std::move(jacobian)};
+}
 } // namespace ode
 
 #endif // ODE_WITH_EIGEN
