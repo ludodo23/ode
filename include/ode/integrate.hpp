@@ -77,6 +77,8 @@ auto integrate(const Problem& prob,
         auto res = stepper.step(prob, t, y, dt);
 
         if constexpr (requires { res.error; }) {
+            if constexpr (requires { controller.set_attempted_dt(dt); })
+                controller.set_attempted_dt(dt);
             double norm_error = res.error(controller.atol(), controller.rtol());
             if (!controller.accept_normalized(norm_error)) {
                 ++n_rejected;
