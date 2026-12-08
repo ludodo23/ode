@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 #include "ode/problem.hpp"
 #include "ode/controllers.hpp"
 #include "ode/samplers.hpp"
@@ -38,6 +39,7 @@ auto integrate(const Problem& prob,
                int            max_steps = 1'000'000)
 {
     using State = typename Stepper::State;
+    constexpr bool fixed_step = std::is_same_v<Controller, FixedController>;
 
     double t = prob.t0;
     int    n_steps    = 0;
@@ -57,7 +59,13 @@ auto integrate(const Problem& prob,
         }
 
         double dt = std::min(controller.dt(), t_end - t);
-        if (!std::isfinite(dt) || dt <= 0.0 || t + dt <= t) {
+        double t_next = t + dt;
+        if constexpr (fixed_step) {
+            // Anchor the grid at t0 to avoid accumulating time-rounding errors.
+            t_next = std::min(std::fma(n_steps + 1.0, controller.dt(), prob.t0), t_end);
+            dt = t_next - t;
+        }
+        if (!std::isfinite(dt) || dt <= 0.0 || t_next <= t) {
             auto sol = sampler.result();
             sol.success = false;
             sol.message = "Step underflow or invalid step";
@@ -84,7 +92,7 @@ auto integrate(const Problem& prob,
             }
         }
 
-        t += dt;
+        t = t_next;
         y  = res.y;
         ++n_steps;
 
