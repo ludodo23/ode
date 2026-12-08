@@ -9,15 +9,17 @@ from conan.tools.build import check_min_cppstd
 class OdeConan(ConanFile):
     name = "ode"
     settings = "os", "arch", "compiler", "build_type"
-    exports_sources = "include/*", "tests/*"
+    exports_sources = "include/*", "tests/*", "CMakeLists.txt", "VERSION"
     no_copy_source = True
     package_type = "header-library"
     options = {
+        "with_eigen": [True, False],
         "asan":     [True, False],
         "coverage": [True, False],
         "perf":     [True, False],
     }
     default_options = {
+        "with_eigen": False,
         "asan":     False,
         "coverage": False,
         "perf":     False,
@@ -26,6 +28,10 @@ class OdeConan(ConanFile):
     def set_version(self):
         with open("VERSION") as f:
             self.version = f.read().strip()
+
+    def requirements(self):
+        if self.options.with_eigen:
+            self.requires("eigen/[^3.4.0]", transitive_headers=True)
 
     def build_requirements(self):
         self.test_requires("catch2/3.4.0")
@@ -41,6 +47,7 @@ class OdeConan(ConanFile):
         tc.variables["ENABLE_ASAN"]     = self.options.asan
         tc.variables["ENABLE_COVERAGE"] = self.options.coverage
         tc.variables["ENABLE_PERF"]     = self.options.perf
+        tc.variables["ODE_WITH_EIGEN"] = bool(self.options.with_eigen)
         tc.generate()
         CMakeDeps(self).generate()
 
@@ -63,8 +70,12 @@ class OdeConan(ConanFile):
         copy(self, "*.hpp", self.source_folder, self.package_folder)
 
     def package_info(self):
+        if self.options.with_eigen:
+            self.cpp_info.defines.append("ODE_WITH_EIGEN=1")
         self.cpp_info.bindirs = []
         self.cpp_info.libdirs = []
 
     def package_id(self):
-        self.info.clear()
+        self.info.settings.clear()
+        for option in ("asan", "coverage", "perf"):
+            self.info.options.rm_safe(option)
