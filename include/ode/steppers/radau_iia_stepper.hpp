@@ -2,6 +2,7 @@
 
 #if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
 #include "ode/step_result.hpp"
+#include "ode/states.hpp"
 #include <Eigen/Dense>
 #include <array>
 #include <algorithm>
@@ -29,10 +30,14 @@ struct RadauIIAStepper {
         for (Eigen::Index i=0;i<v.size();++i) v[i]=state_at(y,i);
         return v;
     }
-    static State unpack(const Vec& v,const State& prototype) {
-        if constexpr (ScalarState<State>) return static_cast<State>(v[0]);
-        else {
-            State y=prototype;
+    template<class S>
+    static S unpack(const Vec& v,const S& prototype) {
+        if constexpr (ScalarState<S>) return static_cast<S>(v[0]);
+        else if constexpr (is_augmented_v<S>) {
+            auto n=state_size(prototype.y);
+            return S{unpack(v.head(n),prototype.y),unpack(v.tail(v.size()-n),prototype.yp)};
+        } else {
+            S y=prototype;
             for(Eigen::Index i=0;i<v.size();++i) y[i]=v[i];
             return y;
         }
@@ -65,7 +70,7 @@ struct RadauIIAStepper {
             double e=0;
             for(Eigen::Index i=0;i<delta.size();++i) {
                 double d=atol+rtol*scale[i];
-                if(d<=0) return std::numeric_limits<double>::infinity();
+                if(!std::isfinite(d) || d<=0) return std::numeric_limits<double>::infinity();
                 e=std::max(e,std::abs(delta[i])/d);
             }
             return e;
@@ -74,7 +79,7 @@ struct RadauIIAStepper {
     // Workspace belongs to the stepper, never to the problem or a global cache.
     Eigen::MatrixXd matrix,jac,error_matrix;
     Eigen::FullPivLU<Eigen::MatrixXd> lu,error_lu;
-    Vec z,residual;
+    Vec z,residual,stage_rhs;
 
     auto step(const Problem& p,double t,const State& y,double h) {
         Segment seg{t,h,y,{y,y,y}};
@@ -121,12 +126,15 @@ struct RadauIIAStepper {
         if(!lu.isInvertible()) return failure();
         z.setZero(3*n);
         residual.resize(3*n);
+        stage_rhs.resize(3*n);
         bool converged=false;
         for(int iter=0;iter<16;++iter) {
+            for(int j=0;j<3;++j)
+                stage_rhs.segment(j*n,n)=rhs(t+c[j]*h,base+z.segment(j*n,n));
             for(int i=0;i<3;++i) {
                 Vec sum=Vec::Zero(n);
                 for(int j=0;j<3;++j)
-                    sum+=a[i][j]*rhs(t+c[j]*h,base+z.segment(j*n,n));
+                    sum+=a[i][j]*stage_rhs.segment(j*n,n);
                 residual.segment(i*n,n)=z.segment(i*n,n)-h*sum;
             }
             if(!residual.allFinite()) return failure();
