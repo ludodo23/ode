@@ -1,4 +1,6 @@
 #pragma once
+
+#if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
 #include "ode/step_result.hpp"
 #include <Eigen/Dense>
 #include <array>
@@ -124,3 +126,5 @@ struct RadauIIAStepper {
     }
 };
 } // namespace ode
+
+#endif // ODE_WITH_EIGEN
