@@ -187,7 +187,7 @@ struct DOP853Dense {
     }
 };
 
-#ifdef ODE_WITH_EIGEN
+#if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
 struct RadauIIA {
     template<typename P> static auto make_stepper(const P&) { return RadauIIAStepper<P>{}; }
     static auto make_controller(const Options& o) {
