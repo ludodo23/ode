@@ -8,6 +8,10 @@ add_executable(ode_tests
     test_dop853.cpp
 )
 
+if(ODE_WITH_EIGEN)
+    target_sources(ode_tests PRIVATE test_radau_iia.cpp)
+endif()
+
 target_link_libraries(ode_tests PRIVATE
     ode
     Catch2::Catch2WithMain
