@@ -191,7 +191,7 @@ struct DOP853Dense {
 struct RadauIIA {
     template<typename P> static auto make_stepper(const P&) { return RadauIIAStepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,6};
+        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,4};
     }
     template<typename S> static auto make_sampler(const Options&) { return BasicSampler<S>{}; }
 };
