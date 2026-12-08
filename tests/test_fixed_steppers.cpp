@@ -177,8 +177,27 @@ TEST_CASE("RK4 - correct number of steps", "[rk4][steps]")
     auto sol = solve_ivp(prob, RK4{}, opts);
 
     // t0 + 10 pas de 0.1 = t_end, donc 11 points (t0 inclus)
+    REQUIRE(sol.success);
+    CHECK(sol.n_steps == 10);
     REQUIRE(sol.t.size() == 11);
-    CHECK_THAT(sol.t.back(), WithinAbs(1.0, 1e-14));
+    CHECK(sol.t.back() == opts.t_end);
+}
+
+TEST_CASE("RK4 - integrates a partial final step", "[rk4][steps]")
+{
+    auto prob = make_problem([](double, double) { return 1.0; }, 0.5, 0.0);
+    Options opts;
+    opts.t_end = 1.125;
+    opts.dt    = 0.25;
+
+    auto sol = solve_ivp(prob, RK4{}, opts);
+
+    REQUIRE(sol.success);
+    CHECK(sol.n_steps == 3);
+    REQUIRE(sol.t.size() == 4);
+    CHECK(sol.t[2] == 1.0);
+    CHECK(sol.t.back() == opts.t_end);
+    CHECK_THAT(sol.y.back(), WithinAbs(0.625, 1e-15));
 }
 
 TEST_CASE("RK4 - different t0 values", "[rk4][t0]")

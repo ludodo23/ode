@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <type_traits>
 #include "ode/problem.hpp"
 #include "ode/controllers.hpp"
 #include "ode/samplers.hpp"
@@ -36,27 +39,40 @@ auto integrate(const Problem& prob,
                int            max_steps = 1'000'000)
 {
     using State = typename Stepper::State;
+    constexpr bool fixed_step = std::is_same_v<Controller, FixedController>;
 
     double t = prob.t0;
     int    n_steps    = 0;
     int    n_rejected = 0;
 
-    constexpr double eps = 1e-12;
     State y = prob.y0;
     sampler.init(t, y);
 
     while (t < t_end) {
-        if (n_steps >= max_steps && max_steps >= 0) {
+        if (max_steps >= 0 && n_steps >= max_steps - n_rejected) {
             auto sol       = sampler.result();
             sol.success    = false;
-            sol.message    = "Max steps reached";
+            sol.message    = "Max step attempts reached";
             sol.n_steps    = n_steps;
             sol.n_rejected = n_rejected;
             return sol;
         }
 
         double dt = std::min(controller.dt(), t_end - t);
-        if (dt < eps * (1.0 + std::abs(t_end))) break;
+        double t_next = t + dt;
+        if constexpr (fixed_step) {
+            // Anchor the grid at t0 to avoid accumulating time-rounding errors.
+            t_next = std::min(std::fma(n_steps + 1.0, controller.dt(), prob.t0), t_end);
+            dt = t_next - t;
+        }
+        if (!std::isfinite(dt) || dt <= 0.0 || t_next <= t) {
+            auto sol = sampler.result();
+            sol.success = false;
+            sol.message = "Step underflow or invalid step";
+            sol.n_steps = n_steps;
+            sol.n_rejected = n_rejected;
+            return sol;
+        }
 
         auto res = stepper.step(prob, t, y, dt);
 
@@ -64,11 +80,19 @@ auto integrate(const Problem& prob,
             double norm_error = res.error(controller.atol(), controller.rtol());
             if (!controller.accept_normalized(norm_error)) {
                 ++n_rejected;
+                if (!(std::min(controller.dt(), t_end - t) < dt)) {
+                    auto sol = sampler.result();
+                    sol.success = false;
+                    sol.message = "Rejected step cannot be reduced";
+                    sol.n_steps = n_steps;
+                    sol.n_rejected = n_rejected;
+                    return sol;
+                }
                 continue;
             }
         }
 
-        t += dt;
+        t = t_next;
         y  = res.y;
         ++n_steps;
 
@@ -83,6 +107,10 @@ auto integrate(const Problem& prob,
     auto sol       = sampler.result();
     sol.n_steps    = n_steps;
     sol.n_rejected = n_rejected;
+    if (t != t_end) {
+        sol.success = false;
+        sol.message = "Integration did not reach target epoch";
+    }
     return sol;
 }
 
