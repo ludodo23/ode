@@ -86,6 +86,7 @@ public:
     }
 
     double dt() const { return dt_; }
+    void set_attempted_dt(double dt) { dt_ = dt; }
     double atol() const { return atol_; }
     double rtol() const { return rtol_; }
 

@@ -187,6 +187,19 @@ struct DOP853Dense {
     }
 };
 
+#if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
+struct RadauIIA {
+    template<typename P> static auto make_stepper(const P&) { return RadauIIAStepper<P>{}; }
+    static auto make_controller(const Options& o) {
+        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,4};
+    }
+    template<typename S> static auto make_sampler(const Options&) { return BasicSampler<S>{}; }
+};
+struct RadauIIADense : RadauIIA {
+    template<typename S> static auto make_sampler(const Options& o) { return TEvalSampler<S>{o.t_eval}; }
+};
+#endif
+
 struct Verlet {
     template<typename P> static auto make_stepper(const P&)      { return VelocityVerletStepper<P>{}; }
     static auto make_controller(const Options& o)                 { return FixedController{o.dt}; }

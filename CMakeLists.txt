@@ -25,5 +25,14 @@ target_compile_options(ode INTERFACE
 )
 
 # ─── Tests ───────────────────────────────────────────────────────────────────
-enable_testing()
-add_subdirectory(tests)
+option(ODE_WITH_EIGEN "Enable Eigen-based implicit solvers" OFF)
+if(ODE_WITH_EIGEN)
+    find_package(Eigen3 3.4 REQUIRED)
+    target_link_libraries(ode INTERFACE Eigen3::Eigen)
+    target_compile_definitions(ode INTERFACE ODE_WITH_EIGEN=1)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
