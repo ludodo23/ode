@@ -1,3 +1,5 @@
+#ifdef ODE_WITH_EIGEN
+
 #include <ode.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <Eigen/Dense>
@@ -101,3 +103,5 @@ TEST_CASE("Radau IIA rejects nonfinite RHS", "[radau]") {
     CHECK_FALSE(sol.success);
     CHECK(sol.n_steps==0);
 }
+
+#endif // ODE_WITH_EIGEN
