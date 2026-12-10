@@ -83,11 +83,17 @@ struct BDFStepper {
         };
         bool second=history && h/previous_h<=2. && h/previous_h>=0.2;
         Vec full,half,end;
-        if(!implicit(t+h,h,base,previous,previous_h,second,full) ||
-           !implicit(t+h/2,h/2,base,previous,previous_h,second,half) ||
-           !implicit(t+h,h/2,half,base,h/2,second,end)) return fail();
-        // Full-step BDF2 is the accepted state; half steps estimate its defect.
-        Vec delta=(end-full)*(second?4./3.:2.);
+        if(!implicit(t+h,h,base,previous,previous_h,second,full)) return fail();
+        Vec delta;
+        if(second) {
+            // Conservative embedded BDF1 comparison, O(h^2).
+            if(!implicit(t+h,h,base,previous,previous_h,false,end)) return fail();
+            delta=full-end;
+        } else {
+            if(!implicit(t+h/2,h/2,base,previous,previous_h,false,half) ||
+               !implicit(t+h,h/2,half,base,h/2,false,end)) return fail();
+            delta=2*(end-full);
+        }
         if(!delta.allFinite()) return fail();
         pending=true; pending_time=t+h; pending_start=t;
         pending_base=base; pending_h=h;
