@@ -1,8 +1,9 @@
 #pragma once
 
 #if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
+#include "ode/eigen/state_codec.hpp"
+#include "ode/eigen/weighted_max_error.hpp"
 #include "ode/step_result.hpp"
-#include "ode/states.hpp"
 #include <Eigen/Dense>
 #include <array>
 #include <algorithm>
@@ -26,21 +27,11 @@ struct RadauIIAStepper {
         {(16-s)/36,(16+s)/36,1./9}
     };
     static Vec pack(const State& y) {
-        Vec v(state_size(y));
-        for (Eigen::Index i=0;i<v.size();++i) v[i]=state_at(y,i);
-        return v;
+        return eigen::StateCodec::pack(y);
     }
     template<class S>
     static S unpack(const Vec& v,const S& prototype) {
-        if constexpr (ScalarState<S>) return static_cast<S>(v[0]);
-        else if constexpr (is_augmented_v<S>) {
-            auto n=state_size(prototype.y);
-            return S{unpack(v.head(n),prototype.y),unpack(v.tail(v.size()-n),prototype.yp)};
-        } else {
-            S y=prototype;
-            for(Eigen::Index i=0;i<v.size();++i) y[i]=v[i];
-            return y;
-        }
+        return eigen::StateCodec::unpack(v,prototype);
     }
     struct Segment {
         double t,h;
@@ -62,20 +53,7 @@ struct RadauIIAStepper {
         Segment segment;
         State operator()(double t) const { return segment(t); }
     };
-    struct Error {
-        Vec delta,scale;
-        bool valid;
-        double operator()(double atol,double rtol) const {
-            if(!valid) return std::numeric_limits<double>::infinity();
-            double e=0;
-            for(Eigen::Index i=0;i<delta.size();++i) {
-                double d=atol+rtol*scale[i];
-                if(!std::isfinite(d) || d<=0) return std::numeric_limits<double>::infinity();
-                e=std::max(e,std::abs(delta[i])/d);
-            }
-            return e;
-        }
-    };
+    using Error = eigen::WeightedMaxError;
     // Workspace belongs to the stepper, never to the problem or a global cache.
     Eigen::MatrixXd matrix,jac,error_matrix;
     Eigen::FullPivLU<Eigen::MatrixXd> lu,error_lu;
