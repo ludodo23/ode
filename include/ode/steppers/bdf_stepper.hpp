@@ -1,13 +1,22 @@
 #pragma once
 #if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
-#include "ode/steppers/radau_iia_stepper.hpp"
+#include "ode/eigen/state_codec.hpp"
+#include "ode/eigen/weighted_max_error.hpp"
+#include "ode/step_result.hpp"
+#include <Eigen/Dense>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
+
 namespace ode {
 template<class Problem>
 struct BDFStepper {
     using State=typename Problem::state_type;
-    using Codec=RadauIIAStepper<Problem>;
+    using Codec=eigen::StateCodec;
     using Vec=Eigen::VectorXd;
-    using Error=typename Codec::Error;
+    using Error=eigen::WeightedMaxError;
     struct Dense {
         double t,h;
         State y0,y1;
