@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <type_traits>
 #include "ode/problem.hpp"
 #include "ode/controllers.hpp"
@@ -48,6 +49,22 @@ auto integrate(const Problem& prob,
     State y = prob.y0;
     sampler.init(t, y);
 
+    auto finite_state = [](const State& value) {
+        for (std::size_t i = 0; i < state_size(value); ++i) {
+            if (!std::isfinite(state_at(value, i))) return false;
+        }
+        return true;
+    };
+
+    if (!finite_state(y)) {
+        auto sol = sampler.result();
+        sol.success = false;
+        sol.message = "Non-finite initial state";
+        sol.n_steps = n_steps;
+        sol.n_rejected = n_rejected;
+        return sol;
+    }
+
     while (t < t_end) {
         if (max_steps >= 0 && n_steps >= max_steps - n_rejected) {
             auto sol       = sampler.result();
@@ -75,6 +92,17 @@ auto integrate(const Problem& prob,
         }
 
         auto res = stepper.step(prob, t, y, dt);
+
+        if constexpr (fixed_step) {
+            if (!finite_state(res.y)) {
+                auto sol = sampler.result();
+                sol.success = false;
+                sol.message = "Non-finite state";
+                sol.n_steps = n_steps;
+                sol.n_rejected = n_rejected;
+                return sol;
+            }
+        }
 
         if constexpr (requires { res.error; }) {
             if constexpr (requires { controller.set_attempted_dt(dt); })
