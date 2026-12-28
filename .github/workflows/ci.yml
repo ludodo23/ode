@@ -56,7 +56,7 @@ jobs:
         run: conan build . -s compiler.cppstd=${{ matrix.cppstd }}
       
       - name: Run tests
-        run: ctest --test-dir build/Release --output-on-failure --output-junit test-results.xml
+        run: ctest --preset conan-release --output-on-failure --output-junit test-results.xml
 
       - name: Publish Test Results
         if: runner.os == 'Linux'
