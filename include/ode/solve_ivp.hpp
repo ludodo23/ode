@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 
 #include "ode/integrate.hpp"
 #include "ode/steppers.hpp"
@@ -283,6 +284,16 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
         return invalid("Invalid step bounds");
     if (!std::isfinite(prob.t0) || !std::isfinite(opts.t_end))
         return invalid("Invalid integration epochs");
+
+    for (std::size_t i = 0; i < opts.t_eval.size(); ++i) {
+        const double epoch = opts.t_eval[i];
+        if (!std::isfinite(epoch))
+            return invalid("Invalid sampling epoch");
+        if (i > 0 && epoch < opts.t_eval[i - 1])
+            return invalid("Sampling epochs not sorted");
+        if (opts.t_end >= prob.t0 && (epoch < prob.t0 || epoch > opts.t_end))
+            return invalid("Sampling epochs out of bounds");
+    }
 
     // if constexpr (is_separable_v<Problem> && is_symplectic_v<Method>) {
     //     // ── Symplectique : passe directement, le stepper exploite (x, v) ────
