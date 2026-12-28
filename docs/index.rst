@@ -6,6 +6,7 @@ interpolation
    :caption: User Guide
 
    getting_started
+   adaptive_validation
 
 .. toctree::
    :maxdepth: 3
