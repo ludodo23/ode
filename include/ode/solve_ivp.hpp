@@ -262,7 +262,7 @@ auto make_aug_problem(const Problem& prob)
     }
 }
 
-namespace detail {
+namespace events {
 
 template<typename Problem>
 struct event_state {
@@ -282,11 +282,11 @@ struct event_state<SeparableODEProblem<S, A>> {
 template<typename Problem>
 using event_state_t = typename event_state<Problem>::type;
 
-} // namespace detail
+} // namespace events
 
 // ─── solve_ivp ───────────────────────────────────────────────────────────────
 
-namespace detail {
+namespace events {
 
 template<typename Problem, typename Method,
          typename EventState = typename Problem::state_type>
@@ -353,7 +353,7 @@ auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
         auto controller = Method::make_controller(opts);
         auto sampler    = Method::template make_sampler<Aug>(opts);
 
-        if constexpr (std::is_same_v<EventState, detail::event_state_t<Problem>>) {
+        if constexpr (std::is_same_v<EventState, ode::events::event_state_t<Problem>>) {
             return integrate(aug_prob, stepper, controller, sampler,
                              opts.t_end, opts.max_steps, events);
         } else {
@@ -369,7 +369,7 @@ auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
         auto controller = Method::make_controller(opts);
         auto sampler    = Method::template make_sampler<S>(opts);
 
-        if constexpr (std::is_same_v<EventState, detail::event_state_t<Problem>>) {
+        if constexpr (std::is_same_v<EventState, ode::events::event_state_t<Problem>>) {
             return integrate(prob, stepper, controller, sampler,
                              opts.t_end, opts.max_steps, events);
         } else {
@@ -379,21 +379,21 @@ auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
     }
 }
 
-} // namespace detail
+} // namespace events
 
 template<typename Problem, typename Method>
 auto solve_ivp(const Problem& prob, Method method, Options opts = {})
 {
-    return detail::solve_ivp_impl<Problem, Method, typename Problem::state_type>(
+    return ode::events::solve_ivp_impl<Problem, Method, typename Problem::state_type>(
         prob, method, opts, nullptr);
 }
 
 template<typename Problem, typename Method, typename EventState>
-    requires std::is_same_v<EventState, detail::event_state_t<Problem>>
+    requires std::is_same_v<EventState, ode::events::event_state_t<Problem>>
 auto solve_ivp(const Problem& prob, Method method, Options opts,
                const std::vector<Event<EventState>>& events)
 {
-    return detail::solve_ivp_impl(prob, method, opts, &events);
+    return ode::events::solve_ivp_impl(prob, method, opts, &events);
 }
 
 } // namespace ode

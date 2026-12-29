@@ -24,7 +24,7 @@ struct Event {
     bool terminal = false;
 };
 
-namespace detail {
+namespace events {
 
 template<typename State>
 struct EventRoot {
@@ -79,6 +79,6 @@ EventRoot<State> find_event_root(double t0, double g0, double t1, double g1,
     return {true, true, t, state_at(t)};
 }
 
-} // namespace detail
+} // namespace events
 
 } // namespace ode

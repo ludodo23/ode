@@ -225,7 +225,7 @@ auto integrate(const Problem& prob,
                     (before < 0.0 && after > 0.0) ||
                     (before > 0.0 && after < 0.0);
                 if ((!endpoint_root && !sign_change) ||
-                    !detail::event_direction_matches((*events)[i].direction, before, after))
+                    !ode::events::event_direction_matches((*events)[i].direction, before, after))
                     continue;
 
                 auto state_at = [&](double time) {
@@ -236,7 +236,7 @@ auto integrate(const Problem& prob,
                         return (1.0 - alpha) * y + alpha * res.y;
                     }
                 };
-                auto root = detail::find_event_root<State>(
+                auto root = ode::events::find_event_root<State>(
                     t, before, t_next, after, (*events)[i].g, state_at);
                 if (!root.valid) {
                     auto sol = make_result();
