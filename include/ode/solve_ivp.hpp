@@ -308,7 +308,9 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
     //                      opts.t_end, opts.max_steps);
 
     // } else 
-    if constexpr (is_separable_v<Problem> || is_second_order_v<Problem>) {
+    if constexpr (is_symplectic_v<Method> && !is_separable_v<Problem>) {
+        return invalid("Symplectic steppers require a separable problem");
+    } else if constexpr (is_separable_v<Problem> || is_second_order_v<Problem>) {
         // ── Séparable classique ou second ordre : réduction vers AugmentedState
         using S   = typename Problem::state_type;
         using Aug = AugmentedState<S>;

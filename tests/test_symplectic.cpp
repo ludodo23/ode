@@ -152,3 +152,33 @@ TEST_CASE("Verlet - order 2 : convergence on harmonic oscillator", "[verlet][con
     CHECK(order > 1.8);
     CHECK(order < 2.2);
 }
+
+TEST_CASE("Verlet - rejects incompatible problem types", "[verlet][validation]")
+{
+    Options opts;
+    opts.t_end = 1.0;
+    opts.dt = 0.1;
+
+    SECTION("first-order problem")
+    {
+        auto prob = make_problem([](double, double y) { return -y; }, 0.0, 1.0);
+        auto sol = solve_ivp(prob, Verlet{}, opts);
+
+        CHECK_FALSE(sol.success);
+        CHECK(sol.message == "Symplectic steppers require a separable problem");
+        CHECK(sol.y.empty());
+    }
+
+    SECTION("general second-order problem")
+    {
+        auto prob = make_second_order_problem(
+            [](double, const double& y, const double& v) { return -y - v; },
+            0.0, 1.0, 0.0
+        );
+        auto sol = solve_ivp(prob, Verlet{}, opts);
+
+        CHECK_FALSE(sol.success);
+        CHECK(sol.message == "Symplectic steppers require a separable problem");
+        CHECK(sol.y.empty());
+    }
+}
