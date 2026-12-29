@@ -34,7 +34,7 @@ struct BDFStepper {
         Eigen::Index n=base.size();
         using Result=AdaptiveStepResult<State,Dense,Error>;
         auto fail=[&](){return Result{y,{Vec::Zero(n),base.cwiseAbs(),false},{t,h,y,y}};};
-        if(n==0||!base.allFinite()||!std::isfinite(h)||h<=0) return fail();
+        if(n==0||!base.allFinite()||!std::isfinite(h)||h==0) return fail();
         auto rhs=[&](double time,const Vec& v)->Vec {
             Vec f=pack(p.f(time,unpack(v,y)));
             if(f.size()!=n) throw std::invalid_argument("RHS dimension mismatch");

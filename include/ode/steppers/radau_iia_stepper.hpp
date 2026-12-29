@@ -67,7 +67,7 @@ struct RadauIIAStepper {
             return AdaptiveStepResult<State,Dense,Error>{
                 y,{Vec::Zero(n),base.cwiseAbs(),false},{seg}};
         };
-        if(n==0 || !base.allFinite() || !std::isfinite(h) || h<=0) return failure();
+        if(n==0 || !base.allFinite() || !std::isfinite(h) || h==0) return failure();
         auto rhs=[&](double time,const Vec& v)->Vec {
             Vec f=pack(p.f(time,unpack(v,y)));
             if(f.size()!=n) throw std::invalid_argument("Radau IIA RHS dimension mismatch");

@@ -8,6 +8,7 @@ interpolation
    getting_started
    adaptive_validation
    symplectic
+   backward_integration
 
 .. toctree::
    :maxdepth: 3
