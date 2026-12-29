@@ -12,3 +12,4 @@
 #include "ode/samplers.hpp"
 #include "ode/integrate.hpp"
 #include "ode/solve_ivp.hpp"
+#include "ode/session.hpp"

@@ -10,6 +10,7 @@ interpolation
    symplectic
    backward_integration
    events
+   session
 
 .. toctree::
    :maxdepth: 3
