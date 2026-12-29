@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+- Define shared analytic and finite-difference Jacobian providers and implicit solver failure contracts (#25).
+
+### Changed
+- Run CI workflows only after merged PRs targeting `main` (#55).
+
+### Tests
+- Add long-term Velocity-Verlet invariant regressions (#24).
+- Add implicit Jacobian and failure-contract regressions and validate both dependency configurations (#25).
+
 ## 0.2.0
 
 ### Added
