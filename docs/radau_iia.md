@@ -8,13 +8,15 @@ For a first-order problem, optionally supply an analytic Jacobian:
 
 ```cpp
 auto p = ode::make_problem([](double, double y) { return -1000*y; }, 0., 1.);
-auto q = ode::with_radau_jacobian(p, [](double, double) { return -1000.; });
+auto q = ode::with_jacobian(p, [](double, double) { return -1000.; });
 auto sol = ode::solve_ivp(q, ode::RadauIIA{}, options);
 ```
 
 Vector Jacobians return an Eigen matrix with rows corresponding to RHS components.
 Without a callback, forward finite differences are used. Second-order problems
-are reduced to first order and use numerical Jacobians.
+are reduced to first order and use numerical Jacobians. The shared provider and
+failure contracts are documented in [Implicit solver and Jacobian contracts](implicit_solvers.md).
+The legacy `ode::with_radau_jacobian` adapter remains available.
 
 The three-stage collocation equations are solved for stage increments with
 simplified Newton. The Jacobian at the start of the step forms the block

@@ -176,6 +176,23 @@ auto integrate(const Problem& prob,
         if constexpr (requires { res.error; }) {
             if constexpr (requires { controller.set_attempted_dt(dt); })
                 controller.set_attempted_dt(dt);
+
+            const char* failure = nullptr;
+            bool retryable = false;
+            if constexpr (requires { res.error.failure; res.error.retryable; }) {
+                failure = res.error.failure;
+                retryable = res.error.retryable;
+            }
+            if (failure != nullptr && !retryable) {
+                ++n_rejected;
+                auto sol = make_result();
+                sol.success = false;
+                sol.message = failure;
+                sol.n_steps = n_steps;
+                sol.n_rejected = n_rejected;
+                return sol;
+            }
+
             double norm_error = res.error(controller.atol(), controller.rtol());
             if (!controller.accept_normalized(norm_error)) {
                 ++n_rejected;
@@ -185,7 +202,7 @@ auto integrate(const Problem& prob,
                     !(std::min(direction * next_dt, next_remaining) < direction * dt)) {
                     auto sol = make_result();
                     sol.success = false;
-                    sol.message = "Rejected step cannot be reduced";
+                    sol.message = failure != nullptr ? failure : "Rejected step cannot be reduced";
                     sol.n_steps = n_steps;
                     sol.n_rejected = n_rejected;
                     return sol;
