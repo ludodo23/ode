@@ -122,6 +122,8 @@ public:
         : t_eval_(std::move(t_eval))
     {}
 
+    bool complete() const { return idx_ == t_eval_.size(); }
+
     /**
      * @brief Initialize the sampler.
      *

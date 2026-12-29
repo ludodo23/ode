@@ -133,6 +133,16 @@ auto integrate(const Problem& prob,
         }
     }
 
+    if constexpr (requires { sampler.complete(); }) {
+        if (!sampler.complete()) {
+            auto sol = sampler.result();
+            sol.success = false;
+            sol.message = "Missing requested sampling epochs";
+            sol.n_steps = n_steps;
+            sol.n_rejected = n_rejected;
+            return sol;
+        }
+    }
 
     auto sol       = sampler.result();
     sol.n_steps    = n_steps;
