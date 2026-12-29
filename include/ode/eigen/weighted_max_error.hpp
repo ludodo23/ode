@@ -11,6 +11,9 @@ namespace ode::eigen {
 struct WeightedMaxError {
     Eigen::VectorXd delta,scale;
     bool valid;
+    const char* failure = nullptr;
+    bool retryable = false;
+    int iterations = 0;
 
     double operator()(double atol,double rtol) const {
         if(!valid) return std::numeric_limits<double>::infinity();

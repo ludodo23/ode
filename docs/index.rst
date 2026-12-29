@@ -11,6 +11,7 @@ interpolation
    backward_integration
    events
    session
+   implicit_solvers
 
 .. toctree::
    :maxdepth: 3

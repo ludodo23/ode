@@ -67,3 +67,21 @@ jobs:
       # Create the package and test
       - name: Conan Create
         run: conan create . --build=missing -s compiler.cppstd=${{ matrix.cppstd }}
+
+  build-eigen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.x"
+      - name: Install Conan
+        run: |
+          python -m pip install --upgrade pip
+          pip install conan
+      - name: Configure Conan profile
+        run: conan profile detect
+      - name: Create Eigen package and run tests
+        run: conan create . --build=missing -s compiler.cppstd=gnu20 -o with_eigen=True

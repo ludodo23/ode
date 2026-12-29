@@ -173,6 +173,18 @@ public:
             if constexpr (requires { result.error; }) {
                 if constexpr (requires { controller_.set_attempted_dt(dt); })
                     controller_.set_attempted_dt(dt);
+
+                const char* failure = nullptr;
+                bool retryable = false;
+                if constexpr (requires { result.error.failure; result.error.retryable; }) {
+                    failure = result.error.failure;
+                    retryable = result.error.retryable;
+                }
+                if (failure != nullptr && !retryable) {
+                    ++n_rejected_;
+                    return fail(failure);
+                }
+
                 double error = result.error(controller_.atol(), controller_.rtol());
                 if (!finite_state(result.y) || !std::isfinite(error))
                     error = std::numeric_limits<double>::infinity();
@@ -183,7 +195,7 @@ public:
                     if (!std::isfinite(next_dt) || direction_ * next_dt <= 0.0 ||
                         !(std::min(direction_ * next_dt, next_remaining) <
                           direction_ * dt))
-                        return fail("Rejected step cannot be reduced");
+                        return fail(failure != nullptr ? failure : "Rejected step cannot be reduced");
                     continue;
                 }
             }
