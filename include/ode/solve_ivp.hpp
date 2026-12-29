@@ -276,7 +276,7 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
     if (!std::isfinite(opts.rtol) || !std::isfinite(opts.atol) ||
         opts.rtol < 0.0 || opts.atol < 0.0)
         return invalid("Invalid tolerances");
-    if (!std::isfinite(opts.dt) || opts.dt <= 0.0)
+    if (!std::isfinite(opts.dt) || opts.dt == 0.0)
         return invalid("Invalid time step");
     if (!std::isfinite(opts.dt_min) || opts.dt_min < 0.0 ||
         !std::isfinite(opts.dt_max) || opts.dt_max <= 0.0 ||
@@ -284,14 +284,19 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
         return invalid("Invalid step bounds");
     if (!std::isfinite(prob.t0) || !std::isfinite(opts.t_end))
         return invalid("Invalid integration epochs");
+    if ((opts.t_end > prob.t0 && opts.dt < 0.0) ||
+        (opts.t_end < prob.t0 && opts.dt > 0.0))
+        return invalid("Invalid time step");
 
+    const double direction = (opts.t_end >= prob.t0) ? 1.0 : -1.0;
     for (std::size_t i = 0; i < opts.t_eval.size(); ++i) {
         const double epoch = opts.t_eval[i];
         if (!std::isfinite(epoch))
             return invalid("Invalid sampling epoch");
-        if (i > 0 && epoch < opts.t_eval[i - 1])
+        if (i > 0 && direction * (epoch - opts.t_eval[i - 1]) < 0.0)
             return invalid("Sampling epochs not sorted");
-        if (opts.t_end >= prob.t0 && (epoch < prob.t0 || epoch > opts.t_end))
+        if ((direction > 0.0 && (epoch < prob.t0 || epoch > opts.t_end)) ||
+            (direction < 0.0 && (epoch > prob.t0 || epoch < opts.t_end)))
             return invalid("Sampling epochs out of bounds");
     }
 

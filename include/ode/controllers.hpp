@@ -101,13 +101,15 @@ private:
         double factor = safety * std::pow(1.0 / std::max(e, 1e-10), exponent_);
         factor = std::clamp(factor, min_fac, max_fac);
 
+        const double direction = dt_ < 0.0 ? -1.0 : 1.0;
+        const double magnitude = std::clamp(std::abs(dt_) * factor, dt_min_, dt_max_);
+        dt_ = direction * magnitude;
+
         if (e <= 1.0) {
             // Pas accepté : on peut agrandir
-            dt_ = std::clamp(dt_ * factor, dt_min_, dt_max_);
             return true;
         } else {
             // Pas rejeté : on réduit
-            dt_ = std::clamp(dt_ * factor, dt_min_, dt_max_);
             return false;
         }
     }

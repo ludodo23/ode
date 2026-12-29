@@ -43,6 +43,7 @@ auto integrate(const Problem& prob,
     constexpr bool fixed_step = std::is_same_v<Controller, FixedController>;
 
     double t = prob.t0;
+    const double direction = (t_end >= prob.t0) ? 1.0 : -1.0;
     int    n_steps    = 0;
     int    n_rejected = 0;
 
@@ -65,7 +66,7 @@ auto integrate(const Problem& prob,
         return sol;
     }
 
-    while (t < t_end) {
+    while (direction * (t_end - t) > 0.0) {
         if (max_steps >= 0 && n_steps >= max_steps - n_rejected) {
             auto sol       = sampler.result();
             sol.success    = false;
@@ -75,14 +76,19 @@ auto integrate(const Problem& prob,
             return sol;
         }
 
-        double dt = std::min(controller.dt(), t_end - t);
+        const double controller_dt = controller.dt();
+        const double remaining = direction * (t_end - t);
+        double dt = direction * std::min(direction * controller_dt, remaining);
         double t_next = t + dt;
         if constexpr (fixed_step) {
             // Anchor the grid at t0 to avoid accumulating time-rounding errors.
-            t_next = std::min(std::fma(n_steps + 1.0, controller.dt(), prob.t0), t_end);
+            const double grid = std::fma(n_steps + 1.0, controller_dt, prob.t0);
+            t_next = direction > 0.0 ? std::min(grid, t_end) : std::max(grid, t_end);
             dt = t_next - t;
         }
-        if (!std::isfinite(dt) || dt <= 0.0 || t_next <= t) {
+        if (!std::isfinite(controller_dt) || direction * controller_dt <= 0.0 ||
+            !std::isfinite(dt) || direction * dt <= 0.0 ||
+            direction * (t_next - t) <= 0.0) {
             auto sol = sampler.result();
             sol.success = false;
             sol.message = "Step underflow or invalid step";
@@ -110,7 +116,10 @@ auto integrate(const Problem& prob,
             double norm_error = res.error(controller.atol(), controller.rtol());
             if (!controller.accept_normalized(norm_error)) {
                 ++n_rejected;
-                if (!(std::min(controller.dt(), t_end - t) < dt)) {
+                const double next_dt = controller.dt();
+                const double next_remaining = direction * (t_end - t);
+                if (!std::isfinite(next_dt) || direction * next_dt <= 0.0 ||
+                    !(std::min(direction * next_dt, next_remaining) < direction * dt)) {
                     auto sol = sampler.result();
                     sol.success = false;
                     sol.message = "Rejected step cannot be reduced";
