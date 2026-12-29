@@ -120,5 +120,14 @@ concept AccelFunction =
         { a(x) } -> std::convertible_to<S>;
     };
 
+
+
+template<typename G, typename S>
+concept EventFunction =
+    StateType<S> &&
+    requires(G g, double t, const S& y) {
+        { g(t, y) } -> std::convertible_to<double>;
+    };
+
 } // namespace ode
 
