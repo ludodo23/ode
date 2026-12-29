@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstddef>
+#include <type_traits>
+#include <vector>
 
 #include "ode/integrate.hpp"
 #include "ode/steppers.hpp"
@@ -260,10 +262,36 @@ auto make_aug_problem(const Problem& prob)
     }
 }
 
+namespace detail {
+
+template<typename Problem>
+struct event_state {
+    using type = typename Problem::state_type;
+};
+
+template<typename S, typename F>
+struct event_state<SecondOrderODEProblem<S, F>> {
+    using type = AugmentedState<S>;
+};
+
+template<typename S, typename A>
+struct event_state<SeparableODEProblem<S, A>> {
+    using type = AugmentedState<S>;
+};
+
+template<typename Problem>
+using event_state_t = typename event_state<Problem>::type;
+
+} // namespace detail
+
 // ─── solve_ivp ───────────────────────────────────────────────────────────────
 
-template<typename Problem, typename Method>
-auto solve_ivp(const Problem& prob, Method, Options opts = {})
+namespace detail {
+
+template<typename Problem, typename Method,
+         typename EventState = typename Problem::state_type>
+auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
+                    const std::vector<Event<EventState>>* events = nullptr)
 {
     using State = typename Problem::state_type;
     auto invalid = [](const char* message) {
@@ -325,8 +353,13 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
         auto controller = Method::make_controller(opts);
         auto sampler    = Method::template make_sampler<Aug>(opts);
 
-        return integrate(aug_prob, stepper, controller, sampler,
-                         opts.t_end, opts.max_steps);
+        if constexpr (std::is_same_v<EventState, detail::event_state_t<Problem>>) {
+            return integrate(aug_prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps, events);
+        } else {
+            return integrate(aug_prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps);
+        }
 
     } else {
         // ── Premier ordre standard ────────────────────────────────────────────
@@ -336,10 +369,31 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
         auto controller = Method::make_controller(opts);
         auto sampler    = Method::template make_sampler<S>(opts);
 
-        return integrate(prob, stepper, controller, sampler,
-                         opts.t_end, opts.max_steps);
+        if constexpr (std::is_same_v<EventState, detail::event_state_t<Problem>>) {
+            return integrate(prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps, events);
+        } else {
+            return integrate(prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps);
+        }
     }
 }
 
+} // namespace detail
+
+template<typename Problem, typename Method>
+auto solve_ivp(const Problem& prob, Method method, Options opts = {})
+{
+    return detail::solve_ivp_impl<Problem, Method, typename Problem::state_type>(
+        prob, method, opts, nullptr);
+}
+
+template<typename Problem, typename Method, typename EventState>
+    requires std::is_same_v<EventState, detail::event_state_t<Problem>>
+auto solve_ivp(const Problem& prob, Method method, Options opts,
+               const std::vector<Event<EventState>>& events)
+{
+    return detail::solve_ivp_impl(prob, method, opts, &events);
+}
 
 } // namespace ode
