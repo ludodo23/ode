@@ -299,6 +299,9 @@ private:
         if (!std::isfinite(options.rtol) || !std::isfinite(options.atol) ||
             options.rtol < 0.0 || options.atol < 0.0)
             return "Invalid tolerances";
+        if (!std::isfinite(options.pi_kp) || !std::isfinite(options.pi_ki) ||
+            options.pi_kp < 0.0 || options.pi_ki < 0.0)
+            return "Invalid PI controller gains";
         if (!std::isfinite(options.dt) || options.dt == 0.0)
             return "Invalid time step";
         if (!std::isfinite(options.dt_min) || options.dt_min < 0.0 ||

@@ -40,6 +40,9 @@ struct Options {
 
     /** @brief The maximum number of steps. */
     int max_steps = 1'000'000;
+
+    double pi_kp = 1.0;
+    double pi_ki = 0.0;
 };
 
 // ─── Solution ────────────────────────────────────────────────────────────────
