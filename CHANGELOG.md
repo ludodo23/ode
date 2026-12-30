@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+- Add adaptive ROS2 Rosenbrock integration with optional Eigen Jacobian providers (#5).
+
+### Tests
+- Add stiff, convergence, Jacobian, dense-output, backward, rejection, and failure regressions for Rosenbrock (#5).
+
 ## 0.4.0
 
 ### Added
