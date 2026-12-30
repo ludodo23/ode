@@ -7,6 +7,7 @@ interpolation
 
    getting_started
    adaptive_validation
+   runge_kutta
    symplectic
    backward_integration
    events

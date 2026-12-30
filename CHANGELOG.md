@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+- Add variational parameter sensitivity integration (#26).
+
+### Changed
+- Refactor generic Runge-Kutta steppers with shared Butcher tableaux, reusable workspaces, deferred dense output, and accepted-step FSAL reuse (#7).
+
+### Tests
+- Add Butcher consistency, FSAL reuse/invalidation, and deferred dense-output regressions (#7).
+
 ## 0.3.0
 
 ### Added

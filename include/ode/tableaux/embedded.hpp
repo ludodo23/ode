@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include "ode/concept_api.hpp"
+#include "ode/rk/butcher.hpp"
 
 namespace ode {
 
@@ -100,7 +101,7 @@ struct RK23DenseOutput {
  *  
  */
 template <StateType State>
-struct RK23Tableau {
+struct RK23Tableau : ButcherTableau<RK23Tableau<State>, 3> {
     using error_type = DefaultErrorNorm<State>;
     using dense_type = RK23DenseOutput<State>;
     static constexpr bool fsal = true;
@@ -241,7 +242,7 @@ struct RK45DenseOutput {
  *  @tparam State State type.
  */
 template <StateType State>
-struct RK45Tableau {
+struct RK45Tableau : ButcherTableau<RK45Tableau<State>, 6> {
     using error_type = DefaultErrorNorm<State>;
     using dense_type = RK45DenseOutput<State>;
     static constexpr bool fsal = true;
