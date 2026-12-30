@@ -1,8 +1,8 @@
 ## Doxyfile for ode
-## Run: doxygen Doxyfile
+## Run: cmake -S . -B build/docs -DBUILD_TESTING=OFF && doxygen build/docs/Doxyfile
 
 PROJECT_NAME           = "ode"
-PROJECT_NUMBER         = "0.2.0"
+PROJECT_NUMBER         = "@PROJECT_VERSION@"
 PROJECT_BRIEF          = "Header-only C++ ode library"
 OUTPUT_DIRECTORY       = doxygen
 GENERATE_HTML          = NO
