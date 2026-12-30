@@ -12,6 +12,7 @@ interpolation
    events
    session
    implicit_solvers
+   variational
 
 .. toctree::
    :maxdepth: 3

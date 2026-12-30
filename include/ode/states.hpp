@@ -15,10 +15,15 @@ struct AugmentedState {
     S y;
     S yp;
 
+    AugmentedState() = default;
     AugmentedState(S y_, S yp_) : y(std::move(y_)), yp(std::move(yp_)) {}
 
     AugmentedState operator+(const AugmentedState& o) const {
         return {y + o.y, yp + o.yp};
+    }
+
+    AugmentedState operator-(const AugmentedState& o) const {
+        return {y + ((-1.0) * o.y), yp + ((-1.0) * o.yp)};
     }
 
     AugmentedState operator*(double c) const {
