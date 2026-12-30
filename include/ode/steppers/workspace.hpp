@@ -5,7 +5,7 @@
 
 #include "ode/states.hpp"
 
-namespace ode::rk {
+namespace ode::stepper {
 
 template<StateType State, std::size_t Stages>
 class RKWorkspace {

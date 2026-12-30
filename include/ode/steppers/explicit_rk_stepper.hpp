@@ -5,7 +5,7 @@
 #include <utility>
 #include "ode/problem.hpp"
 #include "ode/step_result.hpp"
-#include "ode/rk/workspace.hpp"
+#include "ode/steppers/workspace.hpp"
 #include "ode/tableaux/explicit.hpp"
 
 namespace ode {
@@ -35,20 +35,20 @@ template<typename Problem, typename Tableau>
 struct ExplicitRKStepper {
     using State = typename Problem::state_type;
     static constexpr std::size_t Stages = Tableau::stages;
-    using Workspace = rk::RKWorkspace<State, Stages>;
+    using Workspace = stepper::RKWorkspace<State, Stages>;
 
     StepResult<State> step(const Problem& prob,
                            double t,
                            const State& y,
                            double dt) const
     {
-        rk::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_);
+        stepper::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_);
 
         auto& result = workspace_.result();
         result = y;
-        const auto& b = rk::tableau_b<Tableau>();
+        const auto& b = stepper::tableau_b<Tableau>();
         for (std::size_t i = 0; i < Stages; ++i) {
-            rk::add_scaled(result, dt * b[i], workspace_.stages()[i]);
+            stepper::add_scaled(result, dt * b[i], workspace_.stages()[i]);
         }
 
         return {result};

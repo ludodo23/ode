@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include "ode/rk/butcher.hpp"
+#include "ode/steppers/butcher.hpp"
 
 namespace ode {
 

@@ -4,7 +4,9 @@
 
 `IntegratorSession` owns the problem, stepper and controller across successive deadlines, as described in [Persistent integration sessions](session.md). The stepper-owned workspaces provide the intermediate storage reused by those calls.
 
-`ode::rk::RKWorkspace` owns the stage arrays, stage states, FSAL data, and the result and high-order accumulators. `ode::rk::add_scaled` uses in-place accumulation when the state supports it and recursively handles augmented states. The explicit and embedded RK steppers reuse these accumulators instead of creating a new accumulator for every stage contribution.
+The generic RK infrastructure lives in `ode/steppers/` under `ode::stepper`, with `RKWorkspace` in `ode/steppers/workspace.hpp`. The previous `rk/` and `symplectic/` umbrella headers are removed; include `ode/steppers.hpp` for the standard stepper set.
+
+`ode::stepper::RKWorkspace` owns the stage arrays, stage states, FSAL data, and the result and high-order accumulators. `ode::stepper::add_scaled` uses in-place accumulation when the state supports it and recursively handles augmented states. The explicit and embedded RK steppers reuse these accumulators instead of creating a new accumulator for every stage contribution.
 
 For Eigen-based steppers, `ode::eigen::StateCodec::pack_into` fills an existing vector. BDF, Radau IIA and Rosenbrock keep their base, RHS, residual and other work vectors in the stepper and reuse them on subsequent attempts. Jacobians and factorizations are still recomputed according to the [implicit solver contracts](implicit_solvers.md); they are not a cross-step cache.
 

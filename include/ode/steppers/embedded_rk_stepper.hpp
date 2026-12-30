@@ -6,7 +6,7 @@
 #include <utility>
 #include "ode/problem.hpp"
 #include "ode/step_result.hpp"
-#include "ode/rk/workspace.hpp"
+#include "ode/steppers/workspace.hpp"
 #include "ode/tableaux/embedded.hpp"
 #include "ode/tableaux/dop853.hpp"
 
@@ -45,7 +45,7 @@ struct EmbeddedRKStepper {
     using Dense = typename Tableau::dense_type;
     using Error = typename Tableau::error_type;
     using Result = AdaptiveStepResult<State, Dense, Error>;
-    using Workspace = rk::RKWorkspace<State, Stages>;
+    using Workspace = stepper::RKWorkspace<State, Stages>;
 
     /**
      * @brief Compute a single adaptive step.
@@ -136,13 +136,13 @@ private:
             }
         }
 
-        rk::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_, first_stage);
+        stepper::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_, first_stage);
 
         auto& y_high = workspace_.high_order();
         y_high = y;
-        const auto& b_high = rk::tableau_b_high<Tableau>();
+        const auto& b_high = stepper::tableau_b_high<Tableau>();
         for (std::size_t i = 0; i < Stages; ++i) {
-            rk::add_scaled(y_high, dt * b_high[i], workspace_.stages()[i]);
+            stepper::add_scaled(y_high, dt * b_high[i], workspace_.stages()[i]);
         }
 
         if constexpr (Tableau::fsal) {

@@ -2,7 +2,7 @@
 
 The explicit and embedded Runge–Kutta steppers share the same stage-computation path. Method coefficients remain in their Butcher tableau providers, while `ode::ButcherTableau` provides the common compile-time interface (`stage_count`, `c_values`, `a_values`, and the applicable weight accessors).
 
-`ode::rk::RKWorkspace` owns the stage derivatives, stage states and reusable result/high-order accumulators. Both `ExplicitRKStepper` and `EmbeddedRKStepper` reuse this workspace instead of allocating a new stage array for every call. See [Reusable integration workspace](workspace.md) for the allocation benchmark and ownership details.
+`ode::stepper::RKWorkspace` owns the stage derivatives, stage states and reusable result/high-order accumulators. Both `ExplicitRKStepper` and `EmbeddedRKStepper` reuse this workspace instead of allocating a new stage array for every call. See [Reusable integration workspace](workspace.md) for the allocation benchmark and ownership details.
 
 ## Dense output after acceptance
 

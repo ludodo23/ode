@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "ode/rk/workspace.hpp"
+#include "ode/steppers/workspace.hpp"
 #include "test_problems.hpp"
 
 #if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
@@ -12,12 +12,12 @@
 TEST_CASE("Workspace - scaled accumulation preserves generic state values", "[workspace][rk]")
 {
     double scalar = 1.0;
-    ode::rk::add_scaled(scalar, 0.5, 2.0);
+    ode::stepper::add_scaled(scalar, 0.5, 2.0);
     CHECK(scalar == 2.0);
 
     ode::test::State2D target{1.0, 2.0};
     const ode::test::State2D increment{3.0, 4.0};
-    ode::rk::add_scaled(target, 0.5, increment);
+    ode::stepper::add_scaled(target, 0.5, increment);
     CHECK(target.x == 2.5);
     CHECK(target.v == 4.0);
 }
@@ -45,7 +45,7 @@ TEST_CASE("Workspace - Eigen packing and accumulation reuse storage", "[workspac
     Vec target = Vec::Ones(2);
     const Vec increment = Vec::Constant(2, 2.0);
     const double* target_data = target.data();
-    ode::rk::add_scaled(target, 0.5, increment);
+    ode::stepper::add_scaled(target, 0.5, increment);
     CHECK(target.data() == target_data);
     CHECK(target[0] == 2.0);
     CHECK(target[1] == 2.0);
@@ -55,7 +55,7 @@ TEST_CASE("Workspace - Eigen packing and accumulation reuse storage", "[workspac
     const Augmented augmented_increment{Vec::Constant(2, 2.0), Vec::Constant(2, 4.0)};
     const double* augmented_y_data = augmented_target.y.data();
     const double* augmented_yp_data = augmented_target.yp.data();
-    ode::rk::add_scaled(augmented_target, 0.5, augmented_increment);
+    ode::stepper::add_scaled(augmented_target, 0.5, augmented_increment);
     CHECK(augmented_target.y.data() == augmented_y_data);
     CHECK(augmented_target.yp.data() == augmented_yp_data);
     CHECK(augmented_target.y[0] == 2.0);
