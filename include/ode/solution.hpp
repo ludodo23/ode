@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ode/concept_api.hpp"
+#include <cstddef>
 #include <vector>
 #include <functional>
 #include <string>
@@ -69,6 +70,12 @@ struct Solution {
     int  n_rejected = 0;
     /** @brief A message describing the result of the integration. */
     std::string message;
+
+    std::vector<double> t_events{};
+    std::vector<S> y_events{};
+    std::vector<S> yp_events{};
+    std::vector<std::size_t> event_indices{};
+    std::vector<bool> terminal_events{};
 };
 
 

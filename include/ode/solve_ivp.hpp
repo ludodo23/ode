@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cmath>
+#include <cstddef>
+#include <type_traits>
+#include <vector>
+
 #include "ode/integrate.hpp"
 #include "ode/steppers.hpp"
 #include "ode/controllers.hpp"
@@ -188,6 +193,16 @@ struct DOP853Dense {
 };
 
 #if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
+struct BDF {
+    template<typename P> static auto make_stepper(const P&) {return BDFStepper<P>{};}
+    static auto make_controller(const Options& o) {
+        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,2};
+    }
+    template<typename S> static auto make_sampler(const Options&) {return BasicSampler<S>{};}
+};
+struct BDFDense : BDF {
+    template<typename S> static auto make_sampler(const Options& o) {return TEvalSampler<S>{o.t_eval};}
+};
 struct Rosenbrock {
     template<typename P> static auto make_stepper(const P&) {return RosenbrockStepper<P>{};}
     static auto make_controller(const Options& o) {
@@ -257,11 +272,72 @@ auto make_aug_problem(const Problem& prob)
     }
 }
 
+namespace events {
+
+template<typename Problem>
+struct event_state {
+    using type = typename Problem::state_type;
+};
+
+template<typename S, typename F>
+struct event_state<SecondOrderODEProblem<S, F>> {
+    using type = AugmentedState<S>;
+};
+
+template<typename S, typename A>
+struct event_state<SeparableODEProblem<S, A>> {
+    using type = AugmentedState<S>;
+};
+
+template<typename Problem>
+using event_state_t = typename event_state<Problem>::type;
+
+} // namespace events
+
 // ─── solve_ivp ───────────────────────────────────────────────────────────────
 
-template<typename Problem, typename Method>
-auto solve_ivp(const Problem& prob, Method, Options opts = {})
+namespace events {
+
+template<typename Problem, typename Method,
+         typename EventState = typename Problem::state_type>
+auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
+                    const std::vector<Event<EventState>>* events = nullptr)
 {
+    using State = typename Problem::state_type;
+    auto invalid = [](const char* message) {
+        Solution<inner_state_t<State>> sol;
+        sol.success = false;
+        sol.message = message;
+        return sol;
+    };
+
+    if (!std::isfinite(opts.rtol) || !std::isfinite(opts.atol) ||
+        opts.rtol < 0.0 || opts.atol < 0.0)
+        return invalid("Invalid tolerances");
+    if (!std::isfinite(opts.dt) || opts.dt == 0.0)
+        return invalid("Invalid time step");
+    if (!std::isfinite(opts.dt_min) || opts.dt_min < 0.0 ||
+        !std::isfinite(opts.dt_max) || opts.dt_max <= 0.0 ||
+        opts.dt_max < opts.dt_min)
+        return invalid("Invalid step bounds");
+    if (!std::isfinite(prob.t0) || !std::isfinite(opts.t_end))
+        return invalid("Invalid integration epochs");
+    if ((opts.t_end > prob.t0 && opts.dt < 0.0) ||
+        (opts.t_end < prob.t0 && opts.dt > 0.0))
+        return invalid("Invalid time step");
+
+    const double direction = (opts.t_end >= prob.t0) ? 1.0 : -1.0;
+    for (std::size_t i = 0; i < opts.t_eval.size(); ++i) {
+        const double epoch = opts.t_eval[i];
+        if (!std::isfinite(epoch))
+            return invalid("Invalid sampling epoch");
+        if (i > 0 && direction * (epoch - opts.t_eval[i - 1]) < 0.0)
+            return invalid("Sampling epochs not sorted");
+        if ((direction > 0.0 && (epoch < prob.t0 || epoch > opts.t_end)) ||
+            (direction < 0.0 && (epoch > prob.t0 || epoch < opts.t_end)))
+            return invalid("Sampling epochs out of bounds");
+    }
+
     // if constexpr (is_separable_v<Problem> && is_symplectic_v<Method>) {
     //     // ── Symplectique : passe directement, le stepper exploite (x, v) ────
     //     using S   = typename Problem::state_type;
@@ -275,7 +351,9 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
     //                      opts.t_end, opts.max_steps);
 
     // } else 
-    if constexpr (is_separable_v<Problem> || is_second_order_v<Problem>) {
+    if constexpr (is_symplectic_v<Method> && !is_separable_v<Problem>) {
+        return invalid("Symplectic steppers require a separable problem");
+    } else if constexpr (is_separable_v<Problem> || is_second_order_v<Problem>) {
         // ── Séparable classique ou second ordre : réduction vers AugmentedState
         using S   = typename Problem::state_type;
         using Aug = AugmentedState<S>;
@@ -285,8 +363,13 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
         auto controller = Method::make_controller(opts);
         auto sampler    = Method::template make_sampler<Aug>(opts);
 
-        return integrate(aug_prob, stepper, controller, sampler,
-                         opts.t_end, opts.max_steps);
+        if constexpr (std::is_same_v<EventState, ode::events::event_state_t<Problem>>) {
+            return integrate(aug_prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps, events);
+        } else {
+            return integrate(aug_prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps);
+        }
 
     } else {
         // ── Premier ordre standard ────────────────────────────────────────────
@@ -296,10 +379,31 @@ auto solve_ivp(const Problem& prob, Method, Options opts = {})
         auto controller = Method::make_controller(opts);
         auto sampler    = Method::template make_sampler<S>(opts);
 
-        return integrate(prob, stepper, controller, sampler,
-                         opts.t_end, opts.max_steps);
+        if constexpr (std::is_same_v<EventState, ode::events::event_state_t<Problem>>) {
+            return integrate(prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps, events);
+        } else {
+            return integrate(prob, stepper, controller, sampler,
+                             opts.t_end, opts.max_steps);
+        }
     }
 }
 
+} // namespace events
+
+template<typename Problem, typename Method>
+auto solve_ivp(const Problem& prob, Method method, Options opts = {})
+{
+    return ode::events::solve_ivp_impl<Problem, Method, typename Problem::state_type>(
+        prob, method, opts, nullptr);
+}
+
+template<typename Problem, typename Method, typename EventState>
+    requires std::is_same_v<EventState, ode::events::event_state_t<Problem>>
+auto solve_ivp(const Problem& prob, Method method, Options opts,
+               const std::vector<Event<EventState>>& events)
+{
+    return ode::events::solve_ivp_impl(prob, method, opts, &events);
+}
 
 } // namespace ode

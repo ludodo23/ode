@@ -96,7 +96,7 @@ private:
 
 // ─── TEvalSampler : évalue aux instants t_eval via dense output ──────────────
 // Requiert que le stepper fournisse un dense output.
-// Les t_eval doivent être triés par ordre croissant.
+// Les t_eval doivent suivre la direction de l'intégration.
 // Si S = AugmentedState<U>, décompose automatiquement en (y, yp) via if constexpr.
 
 /**
@@ -120,7 +120,14 @@ public:
      */
     explicit TEvalSampler(std::vector<double> t_eval)
         : t_eval_(std::move(t_eval))
-    {}
+    {
+        if (t_eval_.size() > 1) {
+            if (t_eval_.front() < t_eval_.back()) direction_ = 1;
+            else if (t_eval_.front() > t_eval_.back()) direction_ = -1;
+        }
+    }
+
+    bool complete() const { return idx_ == t_eval_.size(); }
 
     /**
      * @brief Initialize the sampler.
@@ -132,7 +139,7 @@ public:
         t_prev_ = t;
         store_prev(z);
         // Absorber les t_eval == t0
-        while (idx_ < t_eval_.size() && t_eval_[idx_] <= t) {
+        while (idx_ < t_eval_.size() && accepts(t_eval_[idx_], t)) {
             t_out_.push_back(t_eval_[idx_]);
             push_state(z);
             ++idx_;
@@ -141,7 +148,8 @@ public:
 
     // Sans dense : interpolation linéaire de secours
     void observe(double t, const S& z) {
-        while (idx_ < t_eval_.size() && t_eval_[idx_] <= t) {
+        if (direction_ == 0) direction_ = (t >= t_prev_) ? 1 : -1;
+        while (idx_ < t_eval_.size() && accepts(t_eval_[idx_], t)) {
             double alpha = (t_eval_[idx_] - t_prev_) / (t - t_prev_);
             t_out_.push_back(t_eval_[idx_]);
             push_lerp(z, alpha);
@@ -153,7 +161,8 @@ public:
 
     template<typename Dense>
     void observe(double t, const S& z, const Dense& dense) {
-        while (idx_ < t_eval_.size() && t_eval_[idx_] <= t) {
+        if (direction_ == 0) direction_ = (t >= t_prev_) ? 1 : -1;
+        while (idx_ < t_eval_.size() && accepts(t_eval_[idx_], t)) {
             t_out_.push_back(t_eval_[idx_]);
             push_dense(dense, t_eval_[idx_]);
             ++idx_;
@@ -173,6 +182,12 @@ public:
     }
 
 private:
+    bool accepts(double epoch, double t) const {
+        if (direction_ > 0) return epoch <= t;
+        if (direction_ < 0) return epoch >= t;
+        return epoch == t;
+    }
+
     /**
      * @brief Store the current state as the previous state for interpolation.
      */
@@ -236,6 +251,7 @@ private:
     std::vector<Inner>  y_out_;
     std::vector<Inner>  yp_out_;
     size_t              idx_     = 0;
+    int                 direction_ = 0;
     double              t_prev_  = 0.0;
     Inner               y_prev_  = {};
     Inner               yp_prev_ = {};  // inutilisé si premier ordre, coût nul

@@ -6,6 +6,14 @@ interpolation
    :caption: User Guide
 
    getting_started
+   adaptive_validation
+   runge_kutta
+   symplectic
+   backward_integration
+   events
+   session
+   implicit_solvers
+   variational
 
 .. toctree::
    :maxdepth: 3

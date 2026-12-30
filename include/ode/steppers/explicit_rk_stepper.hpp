@@ -5,6 +5,7 @@
 #include <utility>
 #include "ode/problem.hpp"
 #include "ode/step_result.hpp"
+#include "ode/rk/workspace.hpp"
 #include "ode/tableaux/explicit.hpp"
 
 namespace ode {
@@ -34,33 +35,26 @@ template<typename Problem, typename Tableau>
 struct ExplicitRKStepper {
     using State = typename Problem::state_type;
     static constexpr std::size_t Stages = Tableau::stages;
+    using Workspace = rk::RKWorkspace<State, Stages>;
 
     StepResult<State> step(const Problem& prob,
                            double t,
                            const State& y,
                            double dt) const
     {
-        std::array<State, Stages> k;
+        rk::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_);
 
-        // Calcul des étapes intermédiaires
-        for (std::size_t i = 0; i < Stages; ++i) {
-            State yi = y;
-
-            for (std::size_t j = 0; j < i; ++j) {
-                yi = yi + (dt * Tableau::a[i][j]) * k[j];
-            }
-
-            k[i] = prob.f(t + Tableau::c[i] * dt, yi);
-        }
-
-        // Combinaison finale
         State result = y;
+        const auto& b = rk::tableau_b<Tableau>();
         for (std::size_t i = 0; i < Stages; ++i) {
-            result = result + (dt * Tableau::b[i]) * k[i];
+            result = result + (dt * b[i]) * workspace_.stages()[i];
         }
 
-        return { result };
+        return {result};
     }
+
+private:
+    mutable Workspace workspace_{};
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

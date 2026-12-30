@@ -3,6 +3,8 @@
 #include <array>
 #include <cstddef>
 
+#include "ode/rk/butcher.hpp"
+
 namespace ode {
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10,7 +12,7 @@ namespace ode {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Euler explicite (ordre 1)
-struct EulerTableau {
+struct EulerTableau : ButcherTableau<EulerTableau, 1> {
     static constexpr std::size_t stages = 1;
     static constexpr std::array<double, 1> c = {0.0};
     static constexpr std::array<std::array<double, 1>, 1> a = {{
@@ -20,7 +22,7 @@ struct EulerTableau {
 };
 
 // RK2 Midpoint (ordre 2)
-struct RK2Tableau {
+struct RK2Tableau : ButcherTableau<RK2Tableau, 2> {
     static constexpr std::size_t stages = 2;
     static constexpr std::array<double, 2> c = {0.0, 0.5};
     static constexpr std::array<std::array<double, 2>, 2> a = {{
@@ -31,7 +33,7 @@ struct RK2Tableau {
 };
 
 // RK4 classique (ordre 4)
-struct RK4Tableau {
+struct RK4Tableau : ButcherTableau<RK4Tableau, 4> {
     static constexpr std::size_t stages = 4;
     static constexpr std::array<double, 4> c = {0.0, 0.5, 0.5, 1.0};
     static constexpr std::array<std::array<double, 4>, 4> a = {{
