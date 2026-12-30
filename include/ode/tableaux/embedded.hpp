@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include "ode/concept_api.hpp"
-#include "ode/rk/butcher.hpp"
+#include "ode/steppers/butcher.hpp"
 
 namespace ode {
 

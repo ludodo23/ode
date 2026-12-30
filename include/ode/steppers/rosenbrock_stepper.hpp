@@ -37,7 +37,7 @@ struct RosenbrockStepper {
     static State unpack(const Vec& v, const State& y) { return Codec::unpack(v, y); }
 
     auto step(const Problem& p, double t, const State& y, double h) {
-        Vec base = pack(y);
+        Codec::pack_into(y, base);
         const Eigen::Index n = base.size();
         using Result = AdaptiveStepResult<State, Dense, Error>;
         const char* failure_message = nullptr;
@@ -66,7 +66,8 @@ struct RosenbrockStepper {
             return pack(p.f(time, unpack(v, y)));
         };
         auto eval_rhs = [&](double time, const Vec& v, Vec& out) {
-            out = rhs(time, v);
+            State value = p.f(time, unpack(v, y));
+            Codec::pack_into(value, out);
             if (out.size() != n) return set_failure("RHS dimension mismatch");
             if (!out.allFinite()) return set_failure("Non-finite RHS");
             return true;
@@ -78,7 +79,6 @@ struct RosenbrockStepper {
             return true;
         };
 
-        Vec f0;
         if (!eval_rhs(t, base, f0)) return fail();
         if (!derivative(t, base, f0)) return fail();
 
@@ -88,9 +88,8 @@ struct RosenbrockStepper {
             set_failure("Time derivative underflow");
             return fail();
         }
-        Vec f_time;
         if (!eval_rhs(t + eps, base, f_time)) return fail();
-        const Vec ft = (f_time - f0) / eps;
+        ft = (f_time - f0) / eps;
         if (!ft.allFinite()) {
             set_failure("Non-finite time derivative");
             return fail();
@@ -105,22 +104,21 @@ struct RosenbrockStepper {
             return fail();
         }
 
-        Vec k1 = lu.solve(h * f0 + gamma * h * h * ft);
+        k1 = lu.solve(h * f0 + gamma * h * h * ft);
         if (!k1.allFinite()) {
             set_failure("Non-finite linear correction");
             return fail();
         }
 
-        Vec f_end;
         if (!eval_rhs(t + h, base + k1, f_end)) return fail();
-        Vec k2 = lu.solve(h * f_end - 2.0 * gamma * h * jac * k1 - gamma * h * h * ft);
+        k2 = lu.solve(h * f_end - 2.0 * gamma * h * jac * k1 - gamma * h * h * ft);
         if (!k2.allFinite()) {
             set_failure("Non-finite linear correction");
             return fail();
         }
 
-        const Vec end = base + 0.5 * (k1 + k2);
-        const Vec delta = 0.5 * (k2 - k1);
+        end = base + 0.5 * (k1 + k2);
+        delta = 0.5 * (k2 - k1);
         if (!end.allFinite() || !delta.allFinite()) {
             set_failure("Non-finite state");
             return fail();
@@ -130,6 +128,8 @@ struct RosenbrockStepper {
         return Result{out, {delta, base.cwiseAbs().cwiseMax(end.cwiseAbs()), true, nullptr, false, 0},
                       {t, h, y, out}};
     }
+
+    Vec base, f0, f_time, ft, k1, k2, f_end, end, delta;
 };
 
 }

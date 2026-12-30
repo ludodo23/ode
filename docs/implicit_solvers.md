@@ -18,7 +18,7 @@ Without an analytic callback, the shared provider uses forward finite difference
 
 ## Nonlinear and linear contracts
 
-BDF and Radau IIA own their matrices, LU factorizations, and work vectors. Factorizations are reused during the nonlinear iterations of an attempted step; they are not shared globally or retained as a cross-step Jacobian cache.
+BDF, Radau IIA and Rosenbrock own their matrices, LU factorizations, and reusable work vectors. Factorizations are reused during the nonlinear iterations of an attempted step; they are not shared globally or retained as a cross-step Jacobian cache. Intermediate vectors are reused across attempts and copied with checkpoints as described in [Reusable integration workspace](workspace.md).
 
 The simplified Newton contracts are:
 

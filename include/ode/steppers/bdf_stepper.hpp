@@ -38,7 +38,7 @@ struct BDFStepper {
     static State unpack(const Vec& v, const State& y) { return Codec::unpack(v, y); }
 
     auto step(const Problem& p, double t, const State& y, double h) {
-        Vec base = pack(y);
+        Codec::pack_into(y, base);
         const Eigen::Index n = base.size();
         using Result = AdaptiveStepResult<State, Dense, Error>;
         const char* failure_message = nullptr;
@@ -92,7 +92,8 @@ struct BDFStepper {
             return pack(p.f(time, unpack(v, y)));
         };
         auto eval_rhs = [&](double time, const Vec& v, Vec& out) {
-            out = rhs(time, v);
+            State value = p.f(time, unpack(v, y));
+            Codec::pack_into(value, out);
             if (out.size() != n) return set_failure("RHS dimension mismatch");
             if (!out.allFinite()) return set_failure("Non-finite RHS");
             return true;
@@ -126,13 +127,12 @@ struct BDFStepper {
 
         auto implicit = [&](double time, const Vec& current, const Coefficients& c,
                             int current_order, Vec& out) {
-            Vec target = -c.a[1] * current;
+            target = -c.a[1] * current;
             for (int j = 2; j <= current_order; ++j)
                 target -= c.a[j] * history[static_cast<std::size_t>(j - 2)].state;
             if (!target.allFinite()) return set_failure("Non-finite residual");
             out = current;
 
-            Vec f;
             if (!eval_rhs(time, out, f)) return false;
             if (!derivative(time, out, f)) return false;
 
@@ -142,12 +142,11 @@ struct BDFStepper {
             if (!lu.isInvertible()) return set_failure("Singular linear factorization");
 
             for (int i = 0; i < 20; ++i) {
-                Vec rhs_value;
                 if (!eval_rhs(time, out, rhs_value)) return false;
-                Vec residual = out - target - c.h_eff * rhs_value;
+                residual = out - target - c.h_eff * rhs_value;
                 if (!residual.allFinite())
                     return set_failure("Non-finite residual", false, i + 1);
-                Vec correction = lu.solve(residual);
+                correction = lu.solve(residual);
                 if (!correction.allFinite())
                     return set_failure("Non-finite linear correction", false, i + 1);
                 out -= correction;
@@ -159,10 +158,8 @@ struct BDFStepper {
             return set_failure("Nonlinear iteration did not converge", true, 20);
         };
 
-        Vec full, half, end;
         if (!implicit(t + h, base, coefficients, order, full)) return fail();
 
-        Vec delta;
         if (order == 1) {
             Coefficients half_coefficients;
             if (!make_coefficients(1, t, h / 2, half_coefficients) ||
@@ -213,6 +210,7 @@ private:
     double position_time = 0;
     Vec pending_base, pending_end, position_state;
     int current_error_order = 2;
+    Vec base, target, f, rhs_value, residual, correction, full, half, end, delta;
 
     void commit_pending() {
         if (!pending) return;
