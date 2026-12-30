@@ -13,6 +13,7 @@ interpolation
    events
    session
    implicit_solvers
+   rosenbrock
    variational
 
 .. toctree::

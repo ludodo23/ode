@@ -7,4 +7,5 @@
 #if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
 #include "ode/steppers/radau_iia_stepper.hpp"
 #include "ode/steppers/bdf_stepper.hpp"
+#include "ode/steppers/rosenbrock_stepper.hpp"
 #endif
