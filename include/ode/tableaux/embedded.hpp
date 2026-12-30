@@ -42,11 +42,13 @@ struct DefaultErrorNorm {
 /**
  * @brief Dense output for RK23 Bogacki–Shampine method.
  * 
- * This struct provides a dense output polynomial for the RK23 method, which allows
- * for interpolation of the solution at any point within the time step. The dense output
- * is constructed using the initial state y0, the final state y1, the intermediate stages k1 and k4,
- * and the time information t0 and dt. The operator() method evaluates 
- * the dense output polynomial at a given time t within the interval [t0, t0 + dt].
+ * For @f$ h=\Delta t @f$ and @f$ \theta=(t-t_0)/h @f$, the RK23 dense output is
+ * @f[
+ * y(t)=(1-\theta)y_0+\theta y_1
+ * +\theta(\theta-1)\left[(1-2\theta)(y_1-y_0)
+ * +(\theta-1)h k_1+\theta h k_4\right],
+ * @f]
+ * where @f$ k_4 @f$ is the FSAL stage and @f$ t @f$ lies between @f$ t_0 @f$ and @f$ t_0+h @f$.
  * 
  * @tparam State State type.
  * 
@@ -79,7 +81,7 @@ struct RK23DenseOutput {
 /**
  * @brief Butcher tableau for the RK23 Bogacki–Shampine method.
  * 
- * This tableau defines the coefficients for the RK23 method, which is a 3-stage embedded Runge-Kutta method of order 2(3). It has the following properties:
+ * This tableau defines the coefficients for the RK23 method, which is a 3-stage embedded Runge-Kutta method of orders 3 and 2. It has the following properties:
  * - FSAL (First Same As Last): The last stage of the current step is the first stage of the next step, which can save one function evaluation per step.
  * - Embedded: It provides both a second-order solution (y_low) and a third-order solution (y_high) for error estimation and adaptive time-stepping.
  * - The low-order solution includes a contribution from the FSAL stage if fsal_embedded is true, which can improve the accuracy of the error estimate
@@ -91,13 +93,22 @@ struct RK23DenseOutput {
  * - b_low: The coefficients for the low-order solution (order 2).
  * 
  * The RK23 method is particularly efficient for problems where a moderate accuracy is sufficient and where the cost of function evaluations is significant, as it allows for adaptive time-stepping with a good balance between accuracy and computational effort.
- * We remind the equations for the RK23 method:
- * - k1 = f(t, y)
- * - k2 = f(t + 0.5*dt, y + 0.5*dt*k1)
- * - k3 = f(t + 0.75*dt, y + 0.75*dt*k2)
- * - k4 = f(t + dt, y + dt*(2/9*k1 + 1/3*k2 + 4/9*k3))
- * - y_high = y + dt*(2/9*k1 + 1/3*k2 + 4/9*k3)
- * - y_low = y + dt*(7/24*k1 + 1/4*k2 + 1/3*k3 + 1/8*k4) (if fsal_embedded is true, add 1/8*k4 to the low-order solution)
+ * With @f$ h=\Delta t @f$, the stages are
+ * @f[
+ * k_1=f(t,y),\qquad
+ * k_2=f\left(t+\frac{h}{2},y+\frac{h}{2}k_1\right),\qquad
+ * k_3=f\left(t+\frac{3h}{4},y+\frac{3h}{4}k_2\right).
+ * @f]
+ * The high-order solution and FSAL stage are
+ * @f[
+ * y_{\mathrm{high}}=y+h\left(\frac{2}{9}k_1+\frac{1}{3}k_2+\frac{4}{9}k_3\right),
+ * \qquad k_4=f(t+h,y_{\mathrm{high}}).
+ * @f]
+ * The embedded lower-order solution is
+ * @f[
+ * y_{\mathrm{low}}=y+h\left(\frac{7}{24}k_1+\frac{1}{4}k_2
+ * +\frac{1}{3}k_3+\frac{1}{8}k_4\right).
+ * @f]
  *  
  */
 template <StateType State>
@@ -165,11 +176,20 @@ return {y, y_next, k[0], k_fsal, t, dt};
 
 /** @brief Dense output for RK45 Dormand–Prince method.
  * 
- * This struct provides a dense output polynomial for the RK45 method, which allows
- * for interpolation of the solution at any point within the time step. The dense
- * output is constructed using the initial state y0, the intermediate stages k1, k3,
- * k4, k5, k6, and the time information t0 and dt. The operator() method evaluates 
- * the dense output polynomial at a given time t within the interval [t0, t0 + dt].
+ * For @f$ h=\Delta t @f$ and @f$ \theta=(t-t_0)/h @f$, the RK45 dense output is
+ * @f[
+ * y(t)=y_0+h\theta\,P(\theta),
+ * @f]
+ * for @f$ t @f$ between @f$ t_0 @f$ and @f$ t_0+h @f$, where
+ * @f[
+ * \begin{aligned}
+ * P(\theta)={}&k_1\left(1-\frac{183}{64}\theta+\frac{37}{12}\theta^2-\frac{145}{128}\theta^3\right)\\
+ * &+k_3\left(\frac{1500}{371}\theta-\frac{1000}{159}\theta^2+\frac{1000}{371}\theta^3\right)\\
+ * &+k_4\left(-\frac{125}{32}\theta+\frac{125}{12}\theta^2-\frac{375}{64}\theta^3\right)\\
+ * &+k_5\left(\frac{9477}{3392}\theta-\frac{729}{106}\theta^2+\frac{25515}{6784}\theta^3\right)\\
+ * &+k_6\left(-\frac{11}{7}\theta+\frac{11}{3}\theta^2-\frac{55}{28}\theta^3\right).
+ * \end{aligned}
+ * @f]
  * 
  *  @tparam State State type.
  */
@@ -216,9 +236,9 @@ struct RK45DenseOutput {
 
 /** @brief Tableau for RK45 Dormand–Prince method.
  * 
- * This tableau defines the coefficients for the RK45 method, which is a 6-stage embedded Runge-Kutta method of order 4(5). It has the following properties:
+ * This tableau defines the coefficients for the RK45 method, which is a 6-stage embedded Runge-Kutta method of orders 5 and 4. It has the following properties:
  * - FSAL (First Same As Last): The last stage of the current step is the first stage of the next step, which can save one function evaluation per step.
- * - Embedded: It provides both a fourth-order solution (y_high) and a fifth-order solution (y_low) for error estimation and adaptive time-stepping.
+ * - Embedded: It provides both a fifth-order solution (y_high) and a fourth-order solution (y_low) for error estimation and adaptive time-stepping.
  * - The low-order solution includes a contribution from the FSAL stage if fsal_embedded is true, which can improve the accuracy of the error estimate
  * 
  * The tableau is defined as follows:
@@ -228,15 +248,36 @@ struct RK45DenseOutput {
  * - b_low: The coefficients for the low-order solution (order 4).
  * 
  * The RK45 method is particularly efficient for problems where a high accuracy is required and where the cost of function evaluations is significant, as it allows for adaptive time-stepping with a good balance between accuracy and computational effort.
- * We remind the equations for the RK45 method:
- * - k1 = f(t, y)
- * - k2 = f(t + 1/5*dt, y + dt*(1/5*k1))
- * - k3 = f(t + 3/10*dt, y + dt*(3/40*k1 + 9/40*k2))
- * - k4 = f(t + 4/5*dt, y + dt*(44/45*k1 - 56/15*k2 + 32/9*k3))
- * - k5 = f(t + 8/9*dt, y + dt*(19372/6561*k1 - 25360/2187*k2 + 64448/6561*k3 - 212/729*k4))
- * - k6 = f(t + dt, y + dt*(9017/3168*k1 - 355/33*k2 + 46732/5247*k3 + 49/176*k4 - 5103/18656*k5))
- * - y_high = y + dt*(35/384*k1 + 0*k2 + 500/1113*k3 + 125/192*k4 - 2187/6784*k5 + 11/84*k6)
- * - y_low = y + dt*(5179/57600*k1 + 0*k2 + 7571/16695*k3 + 393/640*k4 - 92097/339200*k5 + 187/2100*k6) (if fsal_embedded is true, add
+ * With @f$ h=\Delta t @f$, the stages use
+ * @f[
+ * k_i=f\left(t+c_i h,\;y+h\sum_{j=1}^{i-1}a_{ij}k_j\right),
+ * \qquad i=1,\ldots,6.
+ * @f]
+ * The non-zero Butcher coefficients are
+ * @f[
+ * \begin{aligned}
+ * c={}&\left(0,\frac15,\frac3{10},\frac45,\frac89,1\right),\\
+ * a_{21}={}&\frac15,\\
+ * a_{31}={}&\frac3{40},\quad a_{32}=\frac9{40},\\
+ * a_{41}={}&\frac{44}{45},\quad a_{42}=-\frac{56}{15},\quad a_{43}=\frac{32}{9},\\
+ * a_{51}={}&\frac{19372}{6561},\quad a_{52}=-\frac{25360}{2187},\quad
+ * a_{53}=\frac{64448}{6561},\quad a_{54}=-\frac{212}{729},\\
+ * a_{61}={}&\frac{9017}{3168},\quad a_{62}=-\frac{355}{33},\quad
+ * a_{63}=\frac{46732}{5247},\quad a_{64}=\frac{49}{176},\quad a_{65}=-\frac{5103}{18656}.
+ * \end{aligned}
+ * @f]
+ * Unlisted coefficients are zero. The high-order solution and FSAL stage are
+ * @f[
+ * y_{\mathrm{high}}=y+h\left(\frac{35}{384}k_1+\frac{500}{1113}k_3
+ * +\frac{125}{192}k_4-\frac{2187}{6784}k_5+\frac{11}{84}k_6\right),
+ * \qquad k_{\mathrm{FSAL}}=f(t+h,y_{\mathrm{high}}).
+ * @f]
+ * The embedded lower-order solution is
+ * @f[
+ * y_{\mathrm{low}}=y+h\left(\frac{5179}{57600}k_1+\frac{7571}{16695}k_3
+ * +\frac{393}{640}k_4-\frac{92097}{339200}k_5+\frac{187}{2100}k_6
+ * +\frac{1}{40}k_{\mathrm{FSAL}}\right).
+ * @f]
  *  
  * 
  *  @tparam State State type.

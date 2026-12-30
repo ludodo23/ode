@@ -15,9 +15,9 @@ namespace ode {
  * @brief Integrate an ODE problem using a given stepper and controller.
  *
  * Handles both standard first-order problems and separable problems (e.g. Verlet).
- * For separable problems, the state is split into (y, yp) = (x, v) and the stepper
- * receives an AugmentedState. The sampler always receives an AugmentedState for
- * separable problems, yielding a Solution<S> with both y and yp filled.
+ * For separable problems, the state is split into @f$ y=x @f$ and @f$ y^p=v @f$.
+ * The stepper receives an AugmentedState. The sampler always receives an AugmentedState for
+ * separable problems, yielding a Solution with both position and velocity filled.
  *
  * @tparam Problem    The type of the ODE problem.
  * @tparam Stepper    The type of the stepper.
@@ -29,6 +29,7 @@ namespace ode {
  * @param sampler     The sampler to use for collecting the solution.
  * @param t_end       The end time of the integration.
  * @param max_steps   The maximum number of steps to take.
+ * @param events      The optional list of events.
  * @return The solution containing the integrated values.
  */
 template<typename Problem, typename Stepper,

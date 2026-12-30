@@ -11,7 +11,7 @@ namespace ode {
 /**
  * @brief Structure for representing an ODE problem.
  * 
- * Encapsulates the ODE function, initial time, and initial state.
+ * Encapsulates @f$ y^{\prime}=f(t,y) @f$, the initial time @f$ t_0 @f$, and the initial state @f$ y_0 @f$.
  * 
  * @tparam S The state type.
  * @tparam F The ODE function type.
@@ -62,7 +62,8 @@ auto make_second_order_problem(F f, double t0, S y0, S yp0) {
 /**
  * @brief Structure for representing a separable ODE problem.
  * 
- * Encapsulates the acceleration function, initial position, initial velocity, and initial time.
+ * Encapsulates @f$ x^{\prime\prime}=a(x) @f$, the initial position @f$ x_0 @f$, initial velocity @f$ v_0 @f$,
+ * and initial time @f$ t_0 @f$.
  * 
  * @tparam S The state type.
  * @tparam A The acceleration function type.

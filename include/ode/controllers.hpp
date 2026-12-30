@@ -29,7 +29,6 @@ public:
 
     /**
      * @brief Accept the current step.
-     * @param args Arguments for the step.
      * @return Always returns true.
      */
     template<typename... Args>
@@ -50,6 +49,13 @@ private:
  * @brief Adaptive controller.
  * 
  * Adaptive controller that adjusts the time step size based on the estimated error.
+ * For normalized error @f$ e_n @f$ and error order @f$ q @f$, the controller uses
+ * @f[
+ * h_{\mathrm{next}}=h_n\,\operatorname{clip}\left(
+ * 0.9\,e_n^{-k_p/q}\,(e_{n-1})^{k_i/q},[0.2,10]\right),
+ * @f]
+ * followed by clamping to @f$ [h_{\min},h_{\max}] @f$. The integral factor is used
+ * only when a previous accepted error is available.
  */
 class AdaptiveController {
 public:
@@ -61,6 +67,8 @@ public:
      * @param dt_min The minimum time step size.
      * @param dt_max The maximum time step size.
      * @param error_order The order of the error estimate.
+     * @param kp The proportional gain of the adaptive controller.
+     * @param ki The integral gain of the adaptive controller.
      */
     AdaptiveController(double dt_init, double rtol, double atol,
                        double dt_min = 1e-12, double dt_max = 1.0,

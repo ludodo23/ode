@@ -4,8 +4,8 @@
 
 Set `t_end` below the initial time `t0` and use a negative `dt` to integrate backward in time. The sign of `dt` must match the direction from `t0` to `t_end`:
 
-- forward integration: `t_end > t0` and `dt > 0`;
-- backward integration: `t_end < t0` and `dt < 0`.
+- forward integration: $t_{\mathrm{end}}>t_0$ and $\Delta t>0$;
+- backward integration: $t_{\mathrm{end}}<t_0$ and $\Delta t<0$.
 
 `dt_min` and `dt_max` remain positive step-size bounds. A zero step is always invalid.
 
