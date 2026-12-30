@@ -186,6 +186,8 @@ auto integrate(const Problem& prob,
         if constexpr (requires { res.error; }) {
             if constexpr (requires { controller.set_attempted_dt(dt); })
                 controller.set_attempted_dt(dt);
+            if constexpr (requires { stepper.error_order(); controller.set_error_order(1); })
+                controller.set_error_order(stepper.error_order());
 
             const char* failure = nullptr;
             bool retryable = false;

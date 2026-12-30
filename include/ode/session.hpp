@@ -183,6 +183,8 @@ public:
             if constexpr (requires { result.error; }) {
                 if constexpr (requires { controller_.set_attempted_dt(dt); })
                     controller_.set_attempted_dt(dt);
+                if constexpr (requires { stepper_.error_order(); controller_.set_error_order(1); })
+                    controller_.set_error_order(stepper_.error_order());
 
                 const char* failure = nullptr;
                 bool retryable = false;
