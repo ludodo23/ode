@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+- Add variable-step BDF orders 3–5 with order-aware adaptive error control and multistep history preservation (#4).
+
+### Tests
+- Add manufactured exact-history, variable-step fallback, backward, and rejected-step BDF regressions (#4).
+
 ## 0.5.0
 
 ### Added
