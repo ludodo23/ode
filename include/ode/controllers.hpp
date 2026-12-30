@@ -42,7 +42,7 @@ private:
     double dt_;
 };
 
-// ─── Contrôleur adaptatif (I-controller standard) ────────────────────────────
+// ─── Contrôleur adaptatif (I-controller par défaut, PI optionnel) ───────────
 // Basé sur la norme mixte relative/absolue par composante
 // Facteur de sécurité : 0.9, exposant : 1/(q+1) avec q = ordre de l'erreur
 
@@ -64,10 +64,11 @@ public:
      */
     AdaptiveController(double dt_init, double rtol, double atol,
                        double dt_min = 1e-12, double dt_max = 1.0,
-                       int error_order = 3)
+                       int error_order = 3, double kp = 1.0, double ki = 0.0)
         : dt_(dt_init), rtol_(rtol), atol_(atol)
         , dt_min_(dt_min), dt_max_(dt_max)
-        , exponent_(1.0 / error_order)
+        , exponent_(1.0 / error_order), error_order_(error_order)
+        , kp_(kp), ki_(ki)
     {}
 
     // // Norme scalaire : erreur normalisée sur un état scalaire
@@ -88,8 +89,19 @@ public:
     double dt() const { return dt_; }
     void set_attempted_dt(double dt) { dt_ = dt; }
     void set_error_order(int order) {
-        if (order > 0) exponent_ = 1.0 / static_cast<double>(order);
+        if (order > 0 && order != error_order_) {
+            error_order_ = order;
+            exponent_ = 1.0 / static_cast<double>(order);
+            has_previous_error_ = false;
+        }
     }
+    void set_pi_gains(double kp, double ki) {
+        kp_ = kp;
+        ki_ = ki;
+        has_previous_error_ = false;
+    }
+    double kp() const { return kp_; }
+    double ki() const { return ki_; }
     double atol() const { return atol_; }
     double rtol() const { return rtol_; }
 
@@ -101,7 +113,12 @@ private:
         constexpr double min_fac  = 0.2;
         constexpr double max_fac  = 10.0;
 
-        double factor = safety * std::pow(1.0 / std::max(e, 1e-10), exponent_);
+        const double current_error = std::max(e, 1e-10);
+        double factor = safety * std::pow(1.0 / current_error, kp_ * exponent_);
+        if (ki_ != 0.0 && has_previous_error_) {
+            const double previous_error = std::max(previous_error_, 1e-10);
+            factor *= std::pow(previous_error, ki_ * exponent_);
+        }
         factor = std::clamp(factor, min_fac, max_fac);
 
         const double direction = dt_ < 0.0 ? -1.0 : 1.0;
@@ -109,6 +126,8 @@ private:
         dt_ = direction * magnitude;
 
         if (e <= 1.0) {
+            previous_error_ = e;
+            has_previous_error_ = true;
             // Pas accepté : on peut agrandir
             return true;
         } else {
@@ -121,6 +140,10 @@ private:
     double rtol_, atol_;
     double dt_min_, dt_max_;
     double exponent_;
+    int error_order_;
+    double kp_, ki_;
+    double previous_error_ = 0.0;
+    bool has_previous_error_ = false;
 };
 
 } // namespace ode

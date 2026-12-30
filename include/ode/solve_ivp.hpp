@@ -84,7 +84,7 @@ struct RK4 {
 struct RK23 {
     template<typename P> static auto make_stepper(const P&) { return RK23Stepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 3};
+        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 3, o.pi_kp, o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options&) { return BasicSampler<S>{}; }
 };
@@ -106,7 +106,7 @@ struct RK23 {
 struct RK45 {
     template<typename P> static auto make_stepper(const P&) { return RK45Stepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 5};
+        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 5, o.pi_kp, o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options&) { return BasicSampler<S>{}; }
 };
@@ -134,7 +134,7 @@ struct RK45 {
 struct RK23Dense {
     template<typename P> static auto make_stepper(const P&) { return RK23Stepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 3};
+        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 3, o.pi_kp, o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options& o) {
         return TEvalSampler<S>{o.t_eval};
@@ -166,7 +166,7 @@ struct RK23Dense {
 struct RK45Dense {
     template<typename P> static auto make_stepper(const P&) { return RK45Stepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 5};
+        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 5, o.pi_kp, o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options& o) {
         return TEvalSampler<S>{o.t_eval};
@@ -176,7 +176,7 @@ struct RK45Dense {
 struct DOP853 {
     template<typename P> static auto make_stepper(const P&) { return Dop853Stepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 8};
+        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 8, o.pi_kp, o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options&) { return BasicSampler<S>{}; }
 
@@ -185,7 +185,7 @@ struct DOP853 {
 struct DOP853Dense {
     template<typename P> static auto make_stepper(const P&) { return Dop853Stepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 8};
+        return AdaptiveController{o.dt, o.rtol, o.atol, o.dt_min, o.dt_max, 8, o.pi_kp, o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options& o) {
         return TEvalSampler<S>{o.t_eval};
@@ -196,7 +196,7 @@ struct DOP853Dense {
 struct BDF {
     template<typename P> static auto make_stepper(const P&) {return BDFStepper<P>{};}
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,2};
+        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,2,o.pi_kp,o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options&) {return BasicSampler<S>{};}
 };
@@ -206,7 +206,7 @@ struct BDFDense : BDF {
 struct Rosenbrock {
     template<typename P> static auto make_stepper(const P&) {return RosenbrockStepper<P>{};}
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,2};
+        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,2,o.pi_kp,o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options&) {return BasicSampler<S>{};}
 };
@@ -216,7 +216,7 @@ struct RosenbrockDense : Rosenbrock {
 struct RadauIIA {
     template<typename P> static auto make_stepper(const P&) { return RadauIIAStepper<P>{}; }
     static auto make_controller(const Options& o) {
-        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,4};
+        return AdaptiveController{o.dt,o.rtol,o.atol,o.dt_min,o.dt_max,4,o.pi_kp,o.pi_ki};
     }
     template<typename S> static auto make_sampler(const Options&) { return BasicSampler<S>{}; }
 };
@@ -314,6 +314,9 @@ auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
     if (!std::isfinite(opts.rtol) || !std::isfinite(opts.atol) ||
         opts.rtol < 0.0 || opts.atol < 0.0)
         return invalid("Invalid tolerances");
+    if (!std::isfinite(opts.pi_kp) || !std::isfinite(opts.pi_ki) ||
+        opts.pi_kp < 0.0 || opts.pi_ki < 0.0)
+        return invalid("Invalid PI controller gains");
     if (!std::isfinite(opts.dt) || opts.dt == 0.0)
         return invalid("Invalid time step");
     if (!std::isfinite(opts.dt_min) || opts.dt_min < 0.0 ||

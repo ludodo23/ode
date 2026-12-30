@@ -2,13 +2,16 @@
 
 ## Scope
 
-Audit of adaptive error control and dense output for issue #22.
+Audit of adaptive error control and dense output for issues #22 and #36.
 
 ## Numerical assumptions
 
 - State types satisfy `StateType`: scalar states or vector-like states with addition and scalar multiplication.
 - The embedded error norm is the RMS of component-wise errors normalized by `atol + rtol * max(|y|, |y_next|)`.
-- `AdaptiveController` is an I-controller with safety factor `0.9`, step factor clamped to `[0.2, 10]`, exponent `1 / error_order`, and `dt` clamped to `[dt_min, dt_max]`.
+- `AdaptiveController` is an I-controller by default (`pi_kp = 1`, `pi_ki = 0`) with safety factor `0.9`, step factor clamped to `[0.2, 10]`, exponent `1 / error_order`, and `dt` clamped to `[dt_min, dt_max]`.
+- `Options::pi_kp` and `Options::pi_ki` configure optional PI control. For normalized error `e_n`, the step factor is `0.9 * (1/e_n)^(pi_kp/error_order) * (e_previous)^(pi_ki/error_order)`, where `e_previous` is the error from the last accepted step. The first step has no integral term, and rejected attempts do not replace that history.
+- `Options::pi_kp` and `Options::pi_ki` must be finite and non-negative. Invalid values produce `Invalid PI controller gains`; the existing step-factor and `dt` bounds still apply.
+- Moderate gains such as `pi_kp = 0.7` and `pi_ki = 0.4` provide a PI configuration for comparison with the default I-controller. Aggressive integral gains can reduce the step excessively and are not recommended.
 - Rejected steps do not update the accepted state or the sampler.
 - When `max_steps` is non-negative, it bounds the total number of accepted and rejected attempts.
 - Dense output is method-specific. `TEvalSampler` expects ascending `t_eval` values and uses dense output when available, with linear interpolation as a fallback.

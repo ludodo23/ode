@@ -39,4 +39,4 @@ Both reset forms recreate the stepper and controller and reset the step counters
 
 ## Verification
 
-`tests/test_session.cpp` covers fixed and adaptive integration at irregular deadlines, repeated deadlines, adaptive checkpoint/replay, reset with changed inputs, discontinuous inputs, failure with the last accepted state, backward integration, augmented states, and BDF checkpoint/replay when Eigen is enabled.
+`tests/test_session.cpp` covers fixed and adaptive integration at irregular deadlines, repeated deadlines, adaptive checkpoint/replay, reset with changed inputs, discontinuous inputs, failure with the last accepted state, backward integration, augmented states, and BDF checkpoint/replay when Eigen is enabled. `tests/test_pi_controller.cpp` also covers PI controller checkpoint/replay.
