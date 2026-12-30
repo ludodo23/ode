@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+- Add a fourth-order Yoshida symplectic integrator with optimized composition and regression tests (#9).
+
+### Tests
+- Add Yoshida composition, convergence, invariant, backward, session, and Eigen regressions (#9).
+
 ## 0.7.0
 
 ### Added
