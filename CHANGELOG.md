@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+- Add reusable integration workspaces with allocation reuse for RK, BDF, Radau IIA and Rosenbrock steppers (#35).
+- Add a configurable PI step controller with optional integral control and validation (#36).
+
+### Changed
+- Organize generic RK infrastructure under `ode::stepper` and remove redundant `rk/` and `symplectic/` umbrella headers (#35).
+
+### Tests
+- Add workspace, allocation, checkpoint, and PI controller regressions (#35, #36).
+
 ## 0.6.0
 
 ### Added
