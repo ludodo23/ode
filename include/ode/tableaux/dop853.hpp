@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include "ode/concept_api.hpp"
+#include "ode/rk/butcher.hpp"
 
 namespace ode {
 
@@ -109,7 +110,7 @@ struct DOP853DenseOutput
 
 // values from https://docs.rs/ode_solvers/latest/src/ode_solvers/butcher_tableau.rs.html and https://github.com/scipy/scipy/blob/v1.13.1/scipy/integrate/_ivp/dop853_coefficients.py
 template<StateType State>
-struct DOP853Tableau
+struct DOP853Tableau : ButcherTableau<DOP853Tableau<State>, 12>
 {
     using error_type = DOP853ErrorNorm<State>;
     using dense_type = DOP853DenseOutput<State>;

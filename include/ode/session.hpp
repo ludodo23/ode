@@ -164,7 +164,17 @@ public:
                 direction_ * (target - next) < 0.0)
                 return fail("Step underflow or invalid step");
 
-            auto result = stepper_.step(problem_, time_, state_, dt);
+            auto result = [&]() {
+                if constexpr (requires { stepper_.step_deferred(problem_, time_, state_, dt); }) {
+                    return stepper_.step_deferred(problem_, time_, state_, dt);
+                } else {
+                    return stepper_.step(problem_, time_, state_, dt);
+                }
+            }();
+            auto reject_step = [&]() {
+                if constexpr (requires { stepper_.reject(); })
+                    stepper_.reject();
+            };
 
             if constexpr (fixed_step) {
                 if (!finite_state(result.y)) return fail("Non-finite state");
@@ -181,6 +191,7 @@ public:
                     retryable = result.error.retryable;
                 }
                 if (failure != nullptr && !retryable) {
+                    reject_step();
                     ++n_rejected_;
                     return fail(failure);
                 }
@@ -189,6 +200,7 @@ public:
                 if (!finite_state(result.y) || !std::isfinite(error))
                     error = std::numeric_limits<double>::infinity();
                 if (!controller_.accept_normalized(error)) {
+                    reject_step();
                     ++n_rejected_;
                     const double next_dt = controller_.dt();
                     const double next_remaining = direction_ * (target - time_);
@@ -198,6 +210,8 @@ public:
                         return fail(failure != nullptr ? failure : "Rejected step cannot be reduced");
                     continue;
                 }
+                if constexpr (requires { stepper_.accept(); })
+                    stepper_.accept();
             }
 
             time_ = next;

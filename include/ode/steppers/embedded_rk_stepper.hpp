@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <utility>
 #include "ode/problem.hpp"
 #include "ode/step_result.hpp"
+#include "ode/rk/workspace.hpp"
 #include "ode/tableaux/embedded.hpp"
 #include "ode/tableaux/dop853.hpp"
 
@@ -38,9 +40,12 @@ namespace ode {
 template<typename Problem,
          typename Tableau>
 struct EmbeddedRKStepper {
-    using State  = typename Problem::state_type;
+    using State = typename Problem::state_type;
     static constexpr std::size_t Stages = Tableau::stages;
-    using Result = AdaptiveStepResult<State, typename Tableau::dense_type, typename Tableau::error_type>;
+    using Dense = typename Tableau::dense_type;
+    using Error = typename Tableau::error_type;
+    using Result = AdaptiveStepResult<State, Dense, Error>;
+    using Workspace = rk::RKWorkspace<State, Stages>;
 
     /**
      * @brief Compute a single adaptive step.
@@ -68,47 +73,88 @@ struct EmbeddedRKStepper {
                 const State& y,
                 double dt) const
     {
-        std::array<State, Stages> k;
-
-        // Calcul des stages
-        for (std::size_t i = 0; i < Stages; ++i) {
-            State yi = y;
-
-            for (std::size_t j = 0; j < i; ++j) {
-                yi = yi + (dt * Tableau::a[i][j]) * k[j];
-            }
-
-            k[i] = prob.f(t + Tableau::c[i] * dt, yi);
-        }
-
-        // Solution ordre haut
-        State y_high = y;
-        for (std::size_t i = 0; i < Stages; ++i) {
-            y_high = y_high + (dt * Tableau::b_high[i]) * k[i];
-        }
-
-        // FSAL éventuel
-        State k_fsal{};
-        if constexpr (Tableau::fsal) {
-            k_fsal = prob.f(t + dt, y_high);
-        }
-
-        // ---------------------------------------------------------------------
-        // Method-specific error computation
-        // ---------------------------------------------------------------------
-        auto error = Tableau::compute_error(y, y_high, k, k_fsal, dt);
-
-        // ---------------------------------------------------------------------
-        // Dense output
-        // ---------------------------------------------------------------------
-        auto dense = Tableau::make_dense(prob, t, y, y_high, dt, k, k_fsal);
-
-        return {
-            y_high,
-            error,
-            dense
-        };
+        auto computed = compute(prob, t, y, dt);
+        return {computed.y, computed.error, make_dense(prob, t, y, computed.y, dt)};
     }
+
+    Result step_deferred(const Problem& prob,
+                         double t,
+                         const State& y,
+                         double dt) const
+        requires std::default_initializable<Dense> && std::assignable_from<Dense&, Dense>
+    {
+        auto computed = compute(prob, t, y, dt);
+        return {computed.y, computed.error, Dense{}};
+    }
+
+    Dense make_dense(const Problem& prob,
+                     double t,
+                     const State& y,
+                     const State& y_next,
+                     double dt) const
+    {
+        return Tableau::make_dense(prob, t, y, y_next, dt,
+                                   workspace_.stages(), workspace_.fsal());
+    }
+
+    void accept()
+    {
+        if constexpr (Tableau::fsal) {
+            workspace_.reused_fsal() = workspace_.fsal();
+            workspace_.fsal_ready() = workspace_.candidate_valid();
+        } else {
+            workspace_.fsal_ready() = false;
+        }
+        workspace_.candidate_valid() = false;
+    }
+
+    void reject()
+    {
+        workspace_.fsal_ready() = false;
+        workspace_.candidate_valid() = false;
+    }
+
+private:
+    struct ComputedStep {
+        State y;
+        Error error;
+    };
+
+    ComputedStep compute(const Problem& prob,
+                         double t,
+                         const State& y,
+                         double dt) const
+    {
+        workspace_.candidate_valid() = false;
+        std::size_t first_stage = 0;
+
+        if constexpr (Tableau::fsal) {
+            if (workspace_.fsal_ready()) {
+                workspace_.stages()[0] = workspace_.reused_fsal();
+                workspace_.fsal_ready() = false;
+                first_stage = 1;
+            }
+        }
+
+        rk::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_, first_stage);
+
+        State y_high = y;
+        const auto& b_high = rk::tableau_b_high<Tableau>();
+        for (std::size_t i = 0; i < Stages; ++i) {
+            y_high = y_high + (dt * b_high[i]) * workspace_.stages()[i];
+        }
+
+        if constexpr (Tableau::fsal) {
+            workspace_.fsal() = prob.f(t + dt, y_high);
+            workspace_.candidate_valid() = true;
+        }
+
+        auto error = Tableau::compute_error(y, y_high, workspace_.stages(),
+                                            workspace_.fsal(), dt);
+        return {y_high, error};
+    }
+
+    mutable Workspace workspace_{};
 };
 
 /** @brief RK23 stepper for adaptive time-stepping.

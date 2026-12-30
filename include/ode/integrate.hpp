@@ -160,7 +160,17 @@ auto integrate(const Problem& prob,
             return sol;
         }
 
-        auto res = stepper.step(prob, t, y, dt);
+        auto res = [&]() {
+            if constexpr (requires { stepper.step_deferred(prob, t, y, dt); }) {
+                return stepper.step_deferred(prob, t, y, dt);
+            } else {
+                return stepper.step(prob, t, y, dt);
+            }
+        }();
+        auto reject_step = [&]() {
+            if constexpr (requires { stepper.reject(); })
+                stepper.reject();
+        };
 
         if constexpr (fixed_step) {
             if (!finite_state(res.y)) {
@@ -184,6 +194,7 @@ auto integrate(const Problem& prob,
                 retryable = res.error.retryable;
             }
             if (failure != nullptr && !retryable) {
+                reject_step();
                 ++n_rejected;
                 auto sol = make_result();
                 sol.success = false;
@@ -195,6 +206,7 @@ auto integrate(const Problem& prob,
 
             double norm_error = res.error(controller.atol(), controller.rtol());
             if (!controller.accept_normalized(norm_error)) {
+                reject_step();
                 ++n_rejected;
                 const double next_dt = controller.dt();
                 const double next_remaining = direction * (t_end - t);
@@ -208,6 +220,15 @@ auto integrate(const Problem& prob,
                     return sol;
                 }
                 continue;
+            }
+            if constexpr (requires { stepper.accept(); })
+                stepper.accept();
+        }
+
+        if constexpr (requires { res.dense; }) {
+            if constexpr (requires { stepper.step_deferred(prob, t, y, dt); } &&
+                          requires { stepper.make_dense(prob, t, y, res.y, dt); }) {
+                res.dense = stepper.make_dense(prob, t, y, res.y, dt);
             }
         }
 
