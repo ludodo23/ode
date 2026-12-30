@@ -9,7 +9,7 @@ from conan.tools.build import check_min_cppstd
 class OdeConan(ConanFile):
     name = "ode"
     settings = "os", "arch", "compiler", "build_type"
-    exports_sources = "include/*", "tests/*", "CMakeLists.txt", "VERSION"
+    exports_sources = "include/*", "tests/*", "CMakeLists.txt", "VERSION", "Doxyfile.in"
     no_copy_source = True
     package_type = "header-library"
     options = {
