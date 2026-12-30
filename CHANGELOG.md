@@ -1,16 +1,18 @@
 # Changelog
 
-## 0.7.0
+## 0.8.0
 
 ### Added
 - Add reusable integration workspaces with allocation reuse for RK, BDF, Radau IIA and Rosenbrock steppers (#35).
 - Add a configurable PI step controller with optional integral control and validation (#36).
+- Add a fourth-order Yoshida symplectic integrator with optimized composition and regression tests (#9).
 
 ### Changed
 - Organize generic RK infrastructure under `ode::stepper` and remove redundant `rk/` and `symplectic/` umbrella headers (#35).
 
 ### Tests
 - Add workspace, allocation, checkpoint, and PI controller regressions (#35, #36).
+- Add Yoshida composition, convergence, invariant, backward, session, and Eigen regressions (#9).
 
 ## 0.6.0
 
