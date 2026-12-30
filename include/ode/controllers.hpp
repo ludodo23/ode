@@ -87,6 +87,9 @@ public:
 
     double dt() const { return dt_; }
     void set_attempted_dt(double dt) { dt_ = dt; }
+    void set_error_order(int order) {
+        if (order > 0) exponent_ = 1.0 / static_cast<double>(order);
+    }
     double atol() const { return atol_; }
     double rtol() const { return rtol_; }
 
