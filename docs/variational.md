@@ -4,31 +4,31 @@
 
 For a parameter-dependent ODE
 
-\[
+$$
 \frac{dy}{dt}=f(t,y,p), \qquad y(t_0)=y_0,
-\]
+$$
 
-the sensitivity to the scalar parameter \(p\) is
+the sensitivity to the scalar parameter $p$ is
 
-\[
+$$
 s(t)=\frac{\partial y(t)}{\partial p}.
-\]
+$$
 
-Differentiating the ODE with respect to \(p\) gives the variational equation
+Differentiating the ODE with respect to $p$ gives the variational equation
 
-\[
+$$
 \frac{ds}{dt}=f_y(t,y,p)s+f_p(t,y,p),
-\]
+$$
 
-where \(f_y\) is the Jacobian with respect to the state and \(f_p\) is the partial derivative with respect to the parameter. The initial sensitivity is
+where $f_y$ is the Jacobian with respect to the state and $f_p$ is the partial derivative with respect to the parameter. The initial sensitivity is
 
-\[
+$$
 s(t_0)=\frac{\partial y_0}{\partial p},
-\]
+$$
 
 which is zero when the initial state does not depend on the parameter.
 
-The implementation integrates the augmented system \((y,s)\) with the existing steppers.
+The implementation integrates the augmented system $(y,s)$ with the existing steppers.
 
 ## API
 
@@ -48,7 +48,7 @@ double y = solution.y.back();
 double sensitivity = solution.yp.back();
 ```
 
-`make_variational_problem(f, t0, y0, p, sensitivity0)` expects `f(t, y, p)`. The state and sensitivity have the same C++ state type. Following the existing augmented-state sampler convention, `Solution::y` contains the state and `Solution::yp` contains the sensitivity.
+`make_variational_problem(f, t0, y0, p, sensitivity0)` expects $f(t,y,p)$. The state and sensitivity have the same C++ state type. Following the existing augmented-state sampler convention, `Solution::y` contains the state and `Solution::yp` contains the sensitivity.
 
 The current implementation supports a scalar parameter and vector states. Multiple parameters require separate integrations, one sensitivity per parameter.
 
@@ -56,13 +56,13 @@ The current implementation supports a scalar parameter and vector states. Multip
 
 The implementation uses central differences for the two terms in the variational equation:
 
-\[
+$$
 f_y s \approx
 \frac{f(t,y+\varepsilon s,p)-f(t,y-\varepsilon s,p)}{2\varepsilon},
 \qquad
 f_p \approx
 \frac{f(t,y,p+\delta)-f(t,y,p-\delta)}{2\delta}.
-\]
+$$
 
 The steps scale with `cbrt(machine_epsilon)` and the relevant state or parameter magnitude. This keeps the API independent of user-supplied derivative callbacks, but the usual finite-difference roundoff and truncation limitations apply. The ODE should be smooth, and discontinuities or poorly scaled parameters can degrade the result.
 

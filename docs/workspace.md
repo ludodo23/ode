@@ -14,7 +14,7 @@ Checkpoints copy the stepper, including its workspace. Resetting a session creat
 
 ## Allocation benchmark
 
-The following local benchmark compares the `08dcf43` baseline with the workspace changes. It uses GNU C++20, Eigen 3.4.1, a four-component `Eigen::VectorXd` state with `f(t, y) = -y`, and `dt=0.01`, `rtol=1e-6`, `atol=1e-9`. Allocation calls were counted with the GNU linker option `-Wl,--wrap=malloc`; the counts include library and result storage and are environment-specific, not portable regression thresholds.
+The following local benchmark compares the `08dcf43` baseline with the workspace changes. It uses GNU C++20, Eigen 3.4.1, a four-component `Eigen::VectorXd` state with $f(t,y)=-y$, and `dt=0.01`, `rtol=1e-6`, `atol=1e-9`. Allocation calls were counted with the GNU linker option `-Wl,--wrap=malloc`; the counts include library and result storage and are environment-specific, not portable regression thresholds.
 
 | Integration path | Baseline `malloc` calls | Workspace `malloc` calls |
 | --- | ---: | ---: |

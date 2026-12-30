@@ -1,21 +1,23 @@
-interpolation
-=============
+ode
+===
 
 .. toctree::
    :maxdepth: 2
    :caption: User Guide
 
    getting_started
-   adaptive_validation
    runge_kutta
    symplectic
+   implicit_solvers
+   bdf
+   radau_iia
+   rosenbrock
    backward_integration
    events
    session
    workspace
-   implicit_solvers
-   rosenbrock
    variational
+   adaptive_validation
 
 .. toctree::
    :maxdepth: 3

@@ -22,7 +22,7 @@ extensions = [
 ]
 
 # -- MyST (Markdown) ----------------------------------------------------------
-myst_enable_extensions = ["colon_fence", "deflist"]
+myst_enable_extensions = ["colon_fence", "deflist", "dollarmath"]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 
 # -- Breathe ------------------------------------------------------------------
@@ -36,7 +36,7 @@ html_theme_options = {
     "collapse_navigation": False,
     "titles_only": False,
 }
-html_static_path = ["_static"]
+html_static_path = []
 
 # -- General ------------------------------------------------------------------
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "readme.md"]

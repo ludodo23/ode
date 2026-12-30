@@ -9,16 +9,16 @@ namespace ode {
 
 // ─── BasicSampler : collecte tous les pas ────────────────────────────────────
 // Compatible avec les méthodes fixes et adaptatives (sans dense output requis).
-// Si S = AugmentedState<U>, décompose automatiquement en (y, yp) via if constexpr.
+// Si S = AugmentedState, décompose automatiquement en (y, yp) via if constexpr.
 
 /**
  * @brief Basic sampler for collecting all steps.
  *
  * This sampler collects all steps during the integration process.
- * If the state type is AugmentedState<U> (second-order problem), the sampler
- * automatically decomposes the augmented state into position (y) and velocity (yp).
+ * If the state type is AugmentedState (second-order problem), the sampler
+ * automatically decomposes the augmented state into position @f$ y @f$ and velocity @f$ v @f$.
  *
- * @tparam S The state type (or AugmentedState<U> for second-order problems).
+ * @tparam S The state type (or AugmentedState for second-order problems).
  */
 template<StateType S>
 class BasicSampler {
@@ -29,7 +29,7 @@ public:
      * @brief Initialize the sampler.
      *
      * @param t The initial time.
-     * @param y The initial state.
+     * @param z The initial state.
      */
     void init(double t, const S& z) { push(t, z); }
 
@@ -38,7 +38,7 @@ public:
      * @brief Observe a step during integration.
      *
      * @param t The time.
-     * @param y The state.
+     * @param z The state.
      */
     void observe(double t, const S& z) { push(t, z); }
 
@@ -47,8 +47,7 @@ public:
      * @brief Observe a step during integration with dense output.
      *
      * @param t The time.
-     * @param y The state.
-     * @param dense The dense output (ignored in this sampler).
+     * @param z The state.
      * @tparam Dense The type of the dense output.
      */
     template<typename Dense>
@@ -58,8 +57,8 @@ public:
      * @brief Get the result of the sampling.
      *
      * @return The solution containing the sampled steps.
-     *         If S = AugmentedState<U>, returns Solution<U> with both y and yp filled.
-     *         Otherwise returns Solution<S> with yp empty.
+     *         If the state is augmented, returns a Solution with both position and velocity filled.
+     *         Otherwise returns a Solution with velocity empty.
      */
     Solution<Inner> result() {
         return Solution<Inner>{
@@ -74,7 +73,7 @@ public:
 private:
     /**
      * @brief Push a state into the internal storage.
-     *        Decomposes AugmentedState into (y, yp) if needed.
+     *        Decomposes AugmentedState into @f$ (y,y^p) @f$ if needed.
      */
     void push(double t, const S& z) {
         t_.push_back(t);
@@ -97,16 +96,16 @@ private:
 // ─── TEvalSampler : évalue aux instants t_eval via dense output ──────────────
 // Requiert que le stepper fournisse un dense output.
 // Les t_eval doivent suivre la direction de l'intégration.
-// Si S = AugmentedState<U>, décompose automatiquement en (y, yp) via if constexpr.
+// Si S = AugmentedState, décompose automatiquement en (y, yp) via if constexpr.
 
 /**
  * @brief Sampler for evaluating the solution at specific time points.
  *
  * This sampler evaluates the solution at the specified time points using dense output.
- * If the state type is AugmentedState<U> (second-order problem), the sampler
- * automatically decomposes the augmented state into position (y) and velocity (yp).
+ * If the state type is AugmentedState (second-order problem), the sampler
+ * automatically decomposes the augmented state into position @f$ y @f$ and velocity @f$ v @f$.
  *
- * @tparam S The state type (or AugmentedState<U> for second-order problems).
+ * @tparam S The state type (or AugmentedState for second-order problems).
  */
 template<StateType S>
 class TEvalSampler {
@@ -133,7 +132,7 @@ public:
      * @brief Initialize the sampler.
      *
      * @param t The initial time.
-     * @param y The initial state.
+     * @param z The initial state.
      */
     void init(double t, const S& z) {
         t_prev_ = t;
@@ -216,7 +215,7 @@ private:
      * @brief Push a linearly interpolated state into the output storage.
      *
      * @param z  The state at the end of the current step.
-     * @param alpha Interpolation factor in [0, 1].
+     * @param alpha Interpolation factor @f$ \alpha\in[0,1] @f$.
      */
     void push_lerp(const S& z, double alpha) {
         if constexpr (is_augmented_v<S>) {
@@ -229,7 +228,7 @@ private:
 
     /**
      * @brief Push a dense-output-interpolated state into the output storage.
-     *        If S = AugmentedState<U>, extracts y and yp from the dense value.
+     *        If the state is augmented, extracts position and velocity from the dense value.
      *
      * @tparam Dense The type of the dense output callable.
      * @param dense The dense output callable.

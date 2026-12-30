@@ -50,12 +50,27 @@ struct EmbeddedRKStepper {
     /**
      * @brief Compute a single adaptive step.
      * 
-     * This method performs the following steps:
-     * 1. Compute the intermediate stages k[i] using the tableau coefficients a[i][j] following the standard equation: k[i] = f(t + c[i]*dt, y + dt * sum(a[i][j] * k[j], j=0..i-1)) where the sum is over the previous stages j < i.
-     * 2. Compute the high-order solution y_high using b_high w.r.t. equation: y_high = y + dt * sum(b_high[i] * k[i], i=0..Stages-1).
-     * 3. If FSAL is enabled, compute the FSAL stage k_fsal for the next step using the high-order solution: k_fsal = f(t + dt, y_high).
-     * 4. Compute the low-order solution y_low using b_low and optionally the FSAL stage if fsal_embedded is enabled w.r.t. equation: y_low = y + dt * (sum(b_low[i] * k[i], i=0..Stages-1) + b_low_fsal * k_fsal).
-     * 5. Construct the dense output polynomial using the provided DenseOutput type.
+     * For a step of size @f$ h @f$ and @f$ s @f$ stages, the intermediate stages are
+     * @f[
+     * k_i=f\left(t+c_i h,\;y+h\sum_{j=1}^{i-1}a_{ij}k_j\right),
+     * \qquad i=1,\ldots,s.
+     * @f]
+     * The high-order solution is
+     * @f[
+     * y_{\mathrm{high}}=y+h\sum_{i=1}^{s}b_i^{\mathrm{high}}k_i.
+     * @f]
+     * If FSAL is available, the additional stage is
+     * @f[
+     * k_{\mathrm{FSAL}}=f(t+h,y_{\mathrm{high}}).
+     * @f]
+     * If `fsal_embedded` is enabled, the lower-order solution is
+     * @f[
+     * y_{\mathrm{low}}=y+h\left(\sum_{i=1}^{s}b_i^{\mathrm{low}}k_i
+     * +b_{\mathrm{FSAL}}^{\mathrm{low}}k_{\mathrm{FSAL}}\right).
+     * @f]
+     * Otherwise, the FSAL term is omitted. The embedded error is based on
+     * @f$ y_{\mathrm{high}}-y_{\mathrm{low}} @f$, and the dense output polynomial is
+     * constructed with the provided `DenseOutput` type.
      * 
      * The returned AdaptiveStepResult contains:
      * - y: the high-order solution at the end of the step.
@@ -160,7 +175,7 @@ private:
 
 /** @brief RK23 stepper for adaptive time-stepping.
  * 
- * This struct implements the RK23 method, which is a 3-stage embedded Runge-Kutta method of order 2(3). It uses the RK23Tableau for the coefficients and the RK23DenseOutput for interpolation. The step() method computes both the high-order and low-order solutions, estimates the error, and constructs the dense output polynomial for interpolation within the step.
+ * This struct implements the RK23 method, which is a 3-stage embedded Runge-Kutta method of orders 3 and 2. It uses the RK23Tableau for the coefficients and the RK23DenseOutput for interpolation. The step() method computes both the high-order and low-order solutions, estimates the error, and constructs the dense output polynomial for interpolation within the step.
  */
 template<typename Problem>
 using RK23Stepper = EmbeddedRKStepper<Problem, RK23Tableau<typename Problem::state_type>>;
@@ -169,7 +184,7 @@ using RK23Stepper = EmbeddedRKStepper<Problem, RK23Tableau<typename Problem::sta
 /**
  * @brief RK45 Dormand–Prince stepper for adaptive time-stepping.
  * 
- * This struct implements the RK45 method, which is a 6-stage embedded Runge-Kutta method of order 4(5). It uses the RK45Tableau for the coefficients and the RK45DenseOutput for interpolation. The step() method computes both the high-order and low-order solutions, estimates the error, and constructs the dense output polynomial for interpolation within the step.
+ * This struct implements the RK45 method, which is a 6-stage embedded Runge-Kutta method of orders 5 and 4. It uses the RK45Tableau for the coefficients and the RK45DenseOutput for interpolation. The step() method computes both the high-order and low-order solutions, estimates the error, and constructs the dense output polynomial for interpolation within the step.
  */
 template<typename Problem>
 using RK45Stepper = EmbeddedRKStepper<Problem, RK45Tableau<typename Problem::state_type>>;

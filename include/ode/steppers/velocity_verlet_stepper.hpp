@@ -11,8 +11,17 @@ namespace ode {
 // 2 évaluations d'accélération par pas.
 
 /**
- * @brief Velocity Verlet (Störmer-Verlet) symplectic integrator for second-order ODEs.
- * This struct implements the Velocity Verlet method, which is a symplectic integrator designed for solving second-order ordinary differential equations of the form x'' = a(x). The method is particularly well-suited for problems in classical mechanics, such as planetary motion or molecular dynamics, where preserving the symplectic structure of the phase space is important for long-term stability and accuracy. The step() method takes the current time t, position x, velocity v, and time step dt, and returns the new position and velocity after one integration step. The method requires two evaluations of the acceleration function per step: one at the initial position to compute the intermediate velocity, and one at the new position to compute the final velocity.
+ * @brief Velocity Verlet (Störmer–Verlet) symplectic integrator.
+ *
+ * For a separable second-order system @f$ x^{\prime\prime}=a(x) @f$, one step of size @f$ h @f$
+ * uses the synchronized kick–drift–kick update
+ * @f[
+ * v_{1/2}=v_n+\frac{h}{2}a(x_n),\qquad
+ * x_{n+1}=x_n+h v_{1/2},\qquad
+ * v_{n+1}=v_{1/2}+\frac{h}{2}a(x_{n+1}).
+ * @f]
+ * The acceleration is evaluated at @f$ x_n @f$ and @f$ x_{n+1} @f$. The method is
+ * symplectic for stable step sizes, but it does not provide an adaptive error estimator.
  */
 template<typename Problem>
 struct VelocityVerletStepper {

@@ -20,14 +20,20 @@ The legacy `ode::with_radau_jacobian` adapter remains available.
 
 The three-stage collocation equations are solved for stage increments with
 simplified Newton. The Jacobian at the start of the step forms the block
-matrix I - h A ⊗ J. Its LU factorization is reused for every Newton iteration.
+matrix $I-hA\otimes J$. Its LU factorization is reused for every Newton iteration.
 Workspace is owned by the stepper; Jacobians and factorizations are refreshed
 on each attempted step. Nonconvergence and nonfinite evaluations reject the step.
 
 The embedded third-order estimator uses the filtered defect
-(mu/h I - J)^(-1) [f(t,y) + sum(E_i Z_i)/h], with
-mu the real eigenvalue of A^(-1), and E = ((-13-7 sqrt(6))/3,
-(-13+7 sqrt(6))/3, -1/3). The controller uses exponent 1/4.
+$$
+\left(\frac{\mu}{h}I-J\right)^{-1}
+\left[f(t,y)+\frac{1}{h}\sum_{i=1}^{3}E_iZ_i\right],
+$$
+where $\mu$ is the real eigenvalue of $A^{-1}$, and
+$$
+E=\left(\frac{-13-7\sqrt{6}}{3},\frac{-13+7\sqrt{6}}{3},-\frac{1}{3}\right).
+$$
+The controller uses exponent $1/4$.
 Dense output integrates the Lagrange basis through the three Radau nodes.
 
 This is a dense reference implementation, not a sparse or large-scale solver.

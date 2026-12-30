@@ -14,7 +14,7 @@ CI validates both the default dependency-free configuration and the Eigen config
 
 Use `ode::with_jacobian(problem, callback)` to provide an analytic Jacobian to BDF or Radau IIA. The callback receives `(t, y)` and returns either a scalar derivative for a scalar state or an Eigen matrix whose rows correspond to RHS components. The older `ode::with_radau_jacobian` adapter remains available for compatibility.
 
-Without an analytic callback, the shared provider uses forward finite differences with perturbation `sqrt(epsilon) * max(1, abs(y[i]))`. Analytic and finite-difference providers have the same dimension and finite-value checks. The analytic adapter is intended for first-order problems; second-order problems use the numerical provider after augmentation.
+Without an analytic callback, the shared provider uses forward finite differences with perturbation $\sqrt{\varepsilon}\max(1,|y_i|)$. Analytic and finite-difference providers have the same dimension and finite-value checks. The analytic adapter is intended for first-order problems; second-order problems use the numerical provider after augmentation.
 
 ## Nonlinear and linear contracts
 
