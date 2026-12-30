@@ -44,10 +44,11 @@ struct ExplicitRKStepper {
     {
         rk::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_);
 
-        State result = y;
+        auto& result = workspace_.result();
+        result = y;
         const auto& b = rk::tableau_b<Tableau>();
         for (std::size_t i = 0; i < Stages; ++i) {
-            result = result + (dt * b[i]) * workspace_.stages()[i];
+            rk::add_scaled(result, dt * b[i], workspace_.stages()[i]);
         }
 
         return {result};

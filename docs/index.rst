@@ -12,6 +12,7 @@ interpolation
    backward_integration
    events
    session
+   workspace
    implicit_solvers
    rosenbrock
    variational

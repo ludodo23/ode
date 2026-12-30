@@ -8,9 +8,15 @@ namespace ode::eigen {
 
 struct StateCodec {
     template<class S>
-    static Eigen::VectorXd pack(const S& y) {
-        Eigen::VectorXd v(state_size(y));
+    static void pack_into(const S& y, Eigen::VectorXd& v) {
+        v.resize(state_size(y));
         for (Eigen::Index i=0;i<v.size();++i) v[i]=state_at(y,i);
+    }
+
+    template<class S>
+    static Eigen::VectorXd pack(const S& y) {
+        Eigen::VectorXd v;
+        pack_into(y,v);
         return v;
     }
 

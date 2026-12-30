@@ -138,10 +138,11 @@ private:
 
         rk::compute_stages<Problem, Tableau>(prob, t, y, dt, workspace_, first_stage);
 
-        State y_high = y;
+        auto& y_high = workspace_.high_order();
+        y_high = y;
         const auto& b_high = rk::tableau_b_high<Tableau>();
         for (std::size_t i = 0; i < Stages; ++i) {
-            y_high = y_high + (dt * b_high[i]) * workspace_.stages()[i];
+            rk::add_scaled(y_high, dt * b_high[i], workspace_.stages()[i]);
         }
 
         if constexpr (Tableau::fsal) {

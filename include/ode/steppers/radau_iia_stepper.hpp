@@ -62,7 +62,7 @@ struct RadauIIAStepper {
 
     auto step(const Problem& p, double t, const State& y, double h) {
         Segment seg{t, h, y, {y, y, y}};
-        Vec base = pack(y);
+        eigen::StateCodec::pack_into(y, base);
         const Eigen::Index n = base.size();
         using Result = AdaptiveStepResult<State, Dense, Error>;
         const char* failure_message = nullptr;
@@ -91,7 +91,8 @@ struct RadauIIAStepper {
             return pack(p.f(time, unpack(v, y)));
         };
         auto eval_rhs = [&](double time, const Vec& v, Vec& out) {
-            out = rhs(time, v);
+            State value = p.f(time, unpack(v, y));
+            eigen::StateCodec::pack_into(value, out);
             if (out.size() != n) return set_failure("RHS dimension mismatch");
             if (!out.allFinite()) return set_failure("Non-finite RHS");
             return true;
@@ -103,7 +104,6 @@ struct RadauIIAStepper {
             return true;
         };
 
-        Vec f0;
         if (!eval_rhs(t, base, f0)) return fail();
         if (!derivative(t, base, f0)) return fail();
 
@@ -124,13 +124,12 @@ struct RadauIIAStepper {
         bool converged = false;
         for (int iter = 0; iter < 16; ++iter) {
             for (int j = 0; j < 3; ++j) {
-                Vec stage_value;
                 if (!eval_rhs(t + c[j] * h, base + z.segment(j * n, n), stage_value))
                     return fail();
                 stage_rhs.segment(j * n, n) = stage_value;
             }
             for (int i = 0; i < 3; ++i) {
-                Vec sum = Vec::Zero(n);
+                sum.setZero(n);
                 for (int j = 0; j < 3; ++j)
                     sum += a[i][j] * stage_rhs.segment(j * n, n);
                 residual.segment(i * n, n) = z.segment(i * n, n) - h * sum;
@@ -139,7 +138,7 @@ struct RadauIIAStepper {
                 set_failure("Non-finite residual", false, iter + 1);
                 return fail();
             }
-            Vec correction = lu.solve(residual);
+            correction = lu.solve(residual);
             if (!correction.allFinite()) {
                 set_failure("Non-finite linear correction", false, iter + 1);
                 return fail();
@@ -161,16 +160,15 @@ struct RadauIIAStepper {
         }
 
         for (int i = 0; i < 3; ++i) {
-            Vec stage_value;
             if (!eval_rhs(t + c[i] * h, base + z.segment(i * n, n), stage_value))
                 return fail();
             seg.k[i] = unpack(stage_value, y);
         }
-        Vec end = base + z.tail(n);
+        end = base + z.tail(n);
         constexpr double mu = 3.637834252744496;
-        Vec defect = f0 + ((((-13 - 7 * s) / 3) * z.segment(0, n) +
-                            ((-13 + 7 * s) / 3) * z.segment(n, n) -
-                            z.segment(2 * n, n) / 3) / h);
+        defect = f0 + ((((-13 - 7 * s) / 3) * z.segment(0, n) +
+                        ((-13 + 7 * s) / 3) * z.segment(n, n) -
+                        z.segment(2 * n, n) / 3) / h);
         error_matrix = -jac;
         error_matrix.diagonal().array() += mu / h;
         error_lu.compute(error_matrix);
@@ -178,7 +176,7 @@ struct RadauIIAStepper {
             set_failure("Singular linear factorization");
             return fail();
         }
-        Vec delta = error_lu.solve(defect);
+        delta = error_lu.solve(defect);
         if (!delta.allFinite() || !end.allFinite()) {
             set_failure("Non-finite error estimate");
             return fail();
@@ -186,6 +184,8 @@ struct RadauIIAStepper {
         return Result{unpack(end, y), {delta, base.cwiseAbs().cwiseMax(end.cwiseAbs()), true, nullptr, false, 0},
                       {seg}};
     }
+
+    Vec base, f0, stage_value, sum, correction, end, defect, delta;
 };
 
 template<class Problem, class Jacobian>

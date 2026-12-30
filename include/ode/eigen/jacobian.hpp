@@ -64,7 +64,11 @@ JacobianResult compute_jacobian(const Problem& problem, double t, const State& y
                 result.failure = "Non-finite RHS";
                 return result;
             }
-            result.value.col(i) = (shifted - f) / eps;
+            if (n == 1) {
+                result.value(0, 0) = (shifted[0] - f[0]) / eps;
+            } else {
+                result.value.col(i) = (shifted - f) / eps;
+            }
         }
     }
 
