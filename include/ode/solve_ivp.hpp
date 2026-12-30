@@ -295,7 +295,7 @@ auto solve_ivp_impl(const Problem& prob, Method, Options opts = {},
 {
     using State = typename Problem::state_type;
     auto invalid = [](const char* message) {
-        Solution<State> sol;
+        Solution<inner_state_t<State>> sol;
         sol.success = false;
         sol.message = message;
         return sol;
