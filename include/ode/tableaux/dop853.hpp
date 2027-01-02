@@ -396,10 +396,10 @@ struct DOP853Tableau : ButcherTableau<DOP853Tableau<State>, 12>
         const State&,
         double dt)
     {
-        State err5{};
-        State err3{};
+        State err5 = dt * e5[0] * k[0];
+        State err3 = dt * e3[0] * k[0];
 
-        for (std::size_t i = 0; i < stages; ++i)
+        for (std::size_t i = 1; i < stages; ++i)
         {
             err5 = err5 + dt * e5[i] * k[i];
             err3 = err3 + dt * e3[i] * k[i];
