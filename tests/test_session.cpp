@@ -202,3 +202,32 @@ TEST_CASE("Session - BDF checkpoints preserve multistep history", "[session][bdf
     CHECK_THAT(session.state(), WithinAbs(expected, 1e-12));
 }
 #endif
+
+#if defined(ODE_WITH_EIGEN) && ODE_WITH_EIGEN
+/**
+ * @~english
+ * @test Advance dynamic vectors of two different sizes across two deadlines.
+ * @~french
+ * @test Intégrer deux tailles de vecteurs dynamiques sur deux échéances.
+ * @~
+ */
+TEST_CASE("Session - DOP853 preserves dynamic state dimensions", "[session][dop853][eigen]")
+{
+    using Vector = Eigen::VectorXd;
+    for (int n : {1, 5}) {
+        CAPTURE(n);
+        Vector initial = Vector::LinSpaced(n, 1., n);
+        auto problem = ode::make_problem(
+            [](double, const Vector& y) -> Vector { return -y; }, 0., initial);
+        ode::Options options;
+        options.dt = 0.05;
+        options.t_end = 0.2;
+        auto session = ode::make_integrator(problem, ode::DOP853{}, options);
+        for (double t : {0.1, 0.2}) {
+            REQUIRE(session.advance_to(t));
+            REQUIRE(session.state().size() == n);
+            CHECK(session.state().isApprox(initial * std::exp(-t), 1e-10));
+        }
+    }
+}
+#endif
